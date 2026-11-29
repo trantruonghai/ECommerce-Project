@@ -15,9 +15,11 @@ CREATE TABLE users (
     full_name     VARCHAR(100) NOT NULL,
     email         VARCHAR(150) NOT NULL UNIQUE,
     phone         VARCHAR(20),
+    address       TEXT,                                   -- shipping/home address (used by authController)
     password_hash VARCHAR(255) NOT NULL,
     role          VARCHAR(10)  NOT NULL DEFAULT 'customer'
                   CHECK (role IN ('customer', 'admin')),
+    status        VARCHAR(20)  NOT NULL DEFAULT 'active', -- account status (active / inactive / blocked)
     created_at    TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
@@ -108,10 +110,10 @@ CREATE INDEX idx_order_items_order ON order_items(order_id);
 -- =====================================================================
 
 -- Users (admin: admin@stylishfashion.vn / Admin@123 ; customer: Customer@123)
-INSERT INTO users (full_name, email, phone, password_hash, role) VALUES
- ('Administrator',  'admin@stylishfashion.vn',    '0900000001', crypt('Admin@123',    gen_salt('bf', 10)), 'admin'),
- ('Nguyễn Văn An',  'an.nguyen@example.com',      '0900000002', crypt('Customer@123', gen_salt('bf', 10)), 'customer'),
- ('Trần Thị Bình',  'binh.tran@example.com',      '0900000003', crypt('Customer@123', gen_salt('bf', 10)), 'customer');
+INSERT INTO users (full_name, email, phone, address, password_hash, role, status) VALUES
+ ('Administrator',  'admin@stylishfashion.vn', '0900000001', '1 Võ Văn Ngân, Thủ Đức, TP.HCM', crypt('Admin@123',    gen_salt('bf', 10)), 'admin',    'active'),
+ ('Nguyễn Văn An',  'an.nguyen@example.com',   '0900000002', '45 Lê Lợi, Q1, TP.HCM',          crypt('Customer@123', gen_salt('bf', 10)), 'customer', 'active'),
+ ('Trần Thị Bình',  'binh.tran@example.com',   '0900000003', '88 Nguyễn Trãi, Q5, TP.HCM',     crypt('Customer@123', gen_salt('bf', 10)), 'customer', 'active');
 
 INSERT INTO categories (name, description) VALUES
  ('T-Shirts',    'Áo thun cổ tròn thoải mái hằng ngày'),

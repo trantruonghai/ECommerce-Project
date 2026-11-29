@@ -14,8 +14,10 @@ erDiagram
         varchar full_name
         varchar email UK
         varchar phone
+        text address
         varchar password_hash
         varchar role "customer | admin"
+        varchar status "active (default)"
         timestamp created_at
     }
     categories {

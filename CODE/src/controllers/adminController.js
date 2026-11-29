@@ -3,12 +3,14 @@ const { pool } = require('../config/db');
 
 const VALID_STATUS = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
 
-// Helper trả JSON theo chuẩn { success, message, data }.
-// (Có thể thay bằng utils/response.js nếu hàm của nhóm tương thích.)
+// Dùng chung helper response của nhóm (utils/response.js):
+//   sendSuccess(res, status, message, data)   sendError(res, status, message)
+const { sendSuccess, sendError } = require('../utils/response');
+
+// Wrapper giữ nguyên cách gọi ok(res, message, data, status) trong file này.
 const ok = (res, message, data = null, status = 200) =>
-  res.status(status).json({ success: true, message, data });
-const fail = (res, status, message) =>
-  res.status(status).json({ success: false, message, data: null });
+  sendSuccess(res, status, message, data);
+const fail = (res, status, message) => sendError(res, status, message);
 
 function handleError(res, err) {
   console.error(err);
