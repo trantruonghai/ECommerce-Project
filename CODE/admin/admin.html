@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin - StylishFashion</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Admin login box -->
+  <div id="loginBox" class="login-box">
+    <h2>Admin Login - StylishFashion</h2>
+    <form id="loginForm">
+      <label for="email">Email</label>
+      <input type="email" id="email" required placeholder="admin@example.com" />
+
+      <label for="password">Password</label>
+      <input type="password" id="password" required placeholder="Enter password" />
+
+      <button type="submit">Login</button>
+    </form>
+    <p id="loginMsg" class="err-text"></p>
+  </div>
+
+  <!-- Main admin dashboard -->
+  <div id="dashboard" class="container hidden">
+    <header class="topbar">
+      <div>
+        <h1>StylishFashion Admin</h1>
+        <small id="adminInfo"></small>
+      </div>
+      <button id="logoutBtn" type="button" class="btn-light">Logout</button>
+    </header>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" data-tab="products">Products</button>
+      <button type="button" class="tab-btn" data-tab="categories">Categories</button>
+      <button type="button" class="tab-btn" data-tab="orders">Orders</button>
+    </nav>
+
+    <p id="notify" class="notify hidden"></p>
+
+    <!-- Products tab -->
+    <section id="products" class="panel active">
+      <div class="grid">
+        <div class="card">
+          <h3 id="productFormTitle">Add Product</h3>
+          <form id="productForm">
+            <input type="hidden" id="productId" />
+
+            <label for="productName">Product Name</label>
+            <input type="text" id="productName" required placeholder="e.g. Tee Everyday" />
+
+            <label for="productCategory">Category</label>
+            <select id="productCategory" required></select>
+
+            <label for="productPrice">Price (VND)</label>
+            <input type="number" id="productPrice" min="0" required placeholder="189000" />
+
+            <label for="productImage">Image URL</label>
+            <input type="text" id="productImage" placeholder="images/tee.jpg" />
+
+            <label for="productDesc">Description</label>
+            <textarea id="productDesc" rows="3" placeholder="Product description"></textarea>
+
+            <div class="row-actions">
+              <button type="submit">Save</button>
+              <button type="button" id="cancelProductBtn" class="btn-light hidden">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Product List</h3>
+            <button type="button" id="reloadProductsBtn" class="btn-light btn-sm">Reload</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="productList"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Categories tab -->
+    <section id="categories" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h3 id="categoryFormTitle">Add Category</h3>
+          <form id="categoryForm">
+            <input type="hidden" id="categoryId" />
+
+            <label for="categoryName">Category Name</label>
+            <input type="text" id="categoryName" required placeholder="e.g. T-shirts" />
+
+            <label for="categoryDesc">Description</label>
+            <textarea id="categoryDesc" rows="2" placeholder="Category description"></textarea>
+
+            <div class="row-actions">
+              <button type="submit">Save</button>
+              <button type="button" id="cancelCategoryBtn" class="btn-light hidden">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Category List</h3>
+            <button type="button" id="reloadCategoriesBtn" class="btn-light btn-sm">Reload</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Name</th>
+                  <th>Description</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="categoryList"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Orders tab -->
+    <section id="orders" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h3>Order List</h3>
+          <div class="row-actions">
+            <select id="statusFilter">
+              <option value="">All statuses</option>
+              <option value="pending">pending</option>
+              <option value="confirmed">confirmed</option>
+              <option value="shipping">shipping</option>
+              <option value="completed">completed</option>
+              <option value="cancelled">cancelled</option>
+            </select>
+            <button type="button" id="reloadOrdersBtn" class="btn-light btn-sm">Reload</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Update Status</th>
+              </tr>
+            </thead>
+            <tbody id="orderList"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>
