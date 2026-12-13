@@ -180,3 +180,61 @@ describe('role middleware', () => {
     expect(res.status).toHaveBeenCalledWith(401);
   });
 });
+
+
+describe('PUT /api/auth/me (update profile)', () => {
+  const token = () => jwt.sign({ id: 7, role: 'customer' }, 'test-secret');
+  const put = body => request(app).put('/api/auth/me').set('Authorization', `Bearer ${token()}`).send(body);
+
+  test('requires a token', async () => {
+    const res = await request(app).put('/api/auth/me').send({ full_name: 'X' });
+    expect(res.status).toBe(401);
+  });
+
+  test('updates only the fields that are sent and never exposes the hash', async () => {
+    db.query.mockImplementationOnce(async (sql, params) => ({
+      rows: [{ id: 7, full_name: params[0], email: 'a@example.com', phone: '0912345678', address: 'HCMC', role: 'customer', password_hash: 'x' }],
+    }));
+    const res = await put({ full_name: '  Tran Van B  ' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.full_name).toBe('Tran Van B');
+    expect(res.body.data.password_hash).toBeUndefined();
+    const [sql, params] = db.query.mock.calls[0];
+    expect(sql).toMatch(/SET full_name = \$1/);
+    expect(sql.split('WHERE')[0]).not.toMatch(/role|status|password_hash/);
+    expect(params).toEqual(['Tran Van B', 7]);
+  });
+
+  test('lowercases the email and rejects one used by another account', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: 99 }] });
+    const res = await put({ email: 'Taken@Example.com' });
+    expect(res.status).toBe(400);
+    expect(db.query.mock.calls[0][1]).toEqual(['taken@example.com', 7]);
+  });
+
+  test('rejects invalid email, phone, empty name and empty body', async () => {
+    expect((await put({ email: 'nope' })).status).toBe(400);
+    expect((await put({ phone: '123' })).status).toBe(400);
+    expect((await put({ full_name: '   ' })).status).toBe(400);
+    expect((await put({})).status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  test('cannot change role, status or password through this endpoint', async () => {
+    expect((await put({ role: 'admin', status: 'active', password: 'Hack1234' })).status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+
+    db.query.mockResolvedValueOnce({ rows: [{ id: 7, full_name: 'A', email: 'a@e.com', phone: null, address: null, role: 'customer' }] });
+    const res = await put({ full_name: 'A', role: 'admin' });
+    expect(res.status).toBe(200);
+    expect(db.query.mock.calls[0][0].split('WHERE')[0]).not.toMatch(/role/);
+    expect(db.query.mock.calls[0][1]).toEqual(['A', 7]);
+  });
+
+  test('allows clearing phone and address', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: 7, full_name: 'A', email: 'a@e.com', phone: null, address: null, role: 'customer' }] });
+    const res = await put({ phone: '', address: null });
+    expect(res.status).toBe(200);
+    expect(db.query.mock.calls[0][1]).toEqual([null, null, 7]);
+  });
+});
