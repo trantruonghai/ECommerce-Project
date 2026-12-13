@@ -51,3 +51,35 @@ router.use('/admin', authenticate, requireAdmin);   // protects every /api/admin
 1. Đức: are the `users` column names the same as in the proposal (`full_name`, `password_hash`, `role`, `status`)?
 2. Order of discounts: this code takes the member discount first, then the coupon amount, then adds the delivery fee. Please confirm.
 3. Nhân: store the token in `localStorage` and send it as `Authorization: Bearer <token>` in every Fetch request.
+
+## Admin customer management API (feature/admin-customers)
+
+All routes need `Authorization: Bearer <admin token>`. A missing token returns 401 and a customer token returns 403.
+Mounted in `src/app.js` as `/api/admin/customers`. Only accounts with `role = 'customer'` are listed or changed; `password_hash` is never returned.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/admin/customers` | List customers. Query: `search` (name or email), `status` (`active` / `blocked`), `page` (default 1), `limit` (default 20, max 100) |
+| GET | `/api/admin/customers/:id` | View one customer |
+| PATCH | `/api/admin/customers/:id/status` | Body `{ "status": "active" }` or `{ "status": "blocked" }` |
+
+Example response of the list:
+```json
+{ "success": true, "message": "Customers retrieved successfully",
+  "data": { "customers": [ { "id": 5, "full_name": "Nguyen Van A", "email": "a@example.com",
+                             "phone": "0912345678", "address": "HCMC", "status": "active",
+                             "created_at": "2026-11-01T00:00:00.000Z" } ],
+            "pagination": { "page": 1, "limit": 20, "total": 1, "total_pages": 1 } } }
+```
+
+Blocked customers cannot log in (403) and `GET /api/auth/me` also returns 403 for a blocked account with an old token.
+Hải: checkout should reject blocked members too (look up `status` when `req.user` exists).
+
+Example for the admin page (Minh Đức):
+```js
+const res = await fetch('/api/admin/customers?search=' + encodeURIComponent(q), { headers: { Authorization: 'Bearer ' + token } });
+const { data } = await res.json();      // data.customers, data.pagination
+await fetch(`/api/admin/customers/${id}/status`, { method: 'PATCH',
+  headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+  body: JSON.stringify({ status: 'blocked' }) });
+```
