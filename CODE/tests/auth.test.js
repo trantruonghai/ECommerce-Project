@@ -142,6 +142,13 @@ describe('GET /api/auth/me', () => {
     expect(res.status).toBe(401);
   });
 
+  test('blocked account with an old token -> 403', async () => {
+    db.query.mockResolvedValueOnce({ rows: [{ id: 7, full_name: 'A', email: 'a@example.com', phone: null, address: null, role: 'customer', status: 'blocked' }] });
+    const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token()}`);
+    expect(res.status).toBe(403);
+    expect(res.body.message).toBe('This account is not active');
+  });
+
   test('user deleted after login -> 404', async () => {
     db.query.mockResolvedValueOnce({ rows: [] });
     const res = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${token()}`);

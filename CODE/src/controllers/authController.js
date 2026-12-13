@@ -89,11 +89,13 @@ async function login(req, res) {
 async function me(req, res) {
   try {
     const result = await db.query(
-      'SELECT id, full_name, email, phone, address, role FROM users WHERE id = $1',
+      'SELECT id, full_name, email, phone, address, role, status FROM users WHERE id = $1',
       [req.user.id]
     );
     if (result.rows.length === 0) return sendError(res, 404, 'User not found');
-    return sendSuccess(res, 200, 'User retrieved successfully', toPublicUser(result.rows[0]));
+    const user = result.rows[0];
+    if (user.status && user.status !== 'active') return sendError(res, 403, 'This account is not active');
+    return sendSuccess(res, 200, 'User retrieved successfully', toPublicUser(user));
   } catch (err) {
     console.error('me error:', err.message);
     return sendError(res, 500, 'Server error');
