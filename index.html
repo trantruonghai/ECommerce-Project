@@ -80,6 +80,10 @@ h2{font-size:1.25rem;margin:32px 0 14px;letter-spacing:-.3px}
 .f label.po span{display:flex;flex-direction:column}
 .cp{display:flex;gap:8px;margin:12px 0 4px}
 .cp input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;text-transform:uppercase}
+a.row{color:inherit}
+a.row:hover{background:var(--acc2)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
 @media(max-width:760px){.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -95,7 +99,9 @@ h2{font-size:1.25rem;margin:32px 0 14px;letter-spacing:-.3px}
 <script>
 /* ===== Config ===== */
 const API = '/api';            // Base URL from the API convention
-const MEMBER_RATE = 0.05;      // 5% member discount
+const MEMBER_RATE = 0.05;
+const PROFILE_API = '/auth/profile';    // PUT {full_name, phone, address} - confirm the real path with Huy
+const PASSWORD_API = '/auth/password';  // PUT {current_password, new_password} - confirm the real path with Huy      // 5% member discount
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const money = n => Number(n).toLocaleString('en-US') + ' ₫';
@@ -170,9 +176,25 @@ function mockApi(path, opts){
   if (path.startsWith('/products')) return MOCK_PRODUCTS;
   if (path === '/auth/login') { token = 'demo'; return {token:'demo', user:{id:1,full_name:'Demo User',email:opts.body.email,role:'customer'}}; }
   if (path === '/auth/register') return {token:'demo', user:{id:1,full_name:opts.body.full_name,email:opts.body.email,role:'customer'}};
+  if (path === '/auth/me') return {user};
+  if (path === PROFILE_API && opts.method === 'PUT') return {user:{...user, ...opts.body}};
+  if (path === PASSWORD_API && opts.method === 'PUT') return null;
   if (path === '/orders/quote') return mockQuote(opts.body);
   if (path === '/orders/checkout') return {order_id:Math.floor(Math.random()*9000+1000), total_amount: mockQuote(opts.body).total_amount};
-  if (path === '/orders/my-orders') return [];
+  if (path.startsWith('/orders/my-orders/')) {
+    const id = path.split('/')[3];
+    const base = {customer_name:'Demo User', customer_phone:'0901234567', shipping_address:'12 Nguyen Hue, District 1, Ho Chi Minh City'};
+    if (id === '1001') return {...base, id:1001, status:'Shipped', created_at:'2026-12-10T09:30:00Z', payment_method:'card_simulated', coupon_code:'WELCOME10',
+      subtotal:398000, member_discount:19900, coupon_discount:37810, delivery_fee:30000, total_amount:370290,
+      items:[{product_name:'Basic Cotton T-shirt', size:'M', color:'Black', quantity:2, unit_price:199000}]};
+    if (id === '1002') return {...base, id:1002, status:'Pending', created_at:'2026-12-12T14:05:00Z', payment_method:'cod',
+      subtotal:499000, member_discount:0, coupon_discount:0, delivery_fee:30000, total_amount:529000,
+      items:[{product_name:'Fleece Hoodie', size:'L', color:'White', quantity:1, unit_price:499000}]};
+    throw new Error('Order not found');
+  }
+  if (path === '/orders/my-orders') return [
+    {id:1002, status:'Pending', created_at:'2026-12-12T14:05:00Z', total_amount:529000},
+    {id:1001, status:'Shipped', created_at:'2026-12-10T09:30:00Z', total_amount:370290}];
   throw new Error('No API available for ' + m + ' ' + path);
 }
 
@@ -184,6 +206,7 @@ function thumb(p){
   return `<div class="thumb" style="background:${colors[p.id % colors.length]}">${img}</div>`;
 }
 const minPrice = p => p.variants?.length ? Math.min(...p.variants.map(v => +v.price)) : +(p.price ?? p.base_price ?? 0);
+const strongPw = p => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
 const isMember = () => !!(token && user && user.role !== 'admin');
 
 function renderNav(){
@@ -192,7 +215,7 @@ function renderNav(){
     <a href="#/">Home</a>
     <a href="#/products">Products</a>
     <a href="#/cart">Cart${n ? `<span class="badge">${n}</span>` : ''}</a>
-    ${user ? `<a href="#/orders">My orders</a><button id="lo">Log out (${esc(user.full_name || user.email)})</button>`
+    ${user ? `<a href="#/orders">My orders</a><a href="#/profile">Profile</a><button id="lo">Log out</button>`
            : `<a href="#/login">Log in</a><a href="#/register">Sign up</a>`}`;
   const lo = $('#lo'); if (lo) lo.onclick = () => logout();
 }
@@ -410,14 +433,16 @@ function pageAuth(reg){
   app.innerHTML = `<h1>${reg ? 'Sign up' : 'Log in'}</h1><form class="panel f" id="fm" style="max-width:420px" novalidate>
     ${reg ? '<label for="fn">Full name</label><input id="fn" required autocomplete="name">' : ''}
     <label for="em">Email</label><input id="em" type="email" required autocomplete="email">
-    <label for="pw">Password</label><input id="pw" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    <label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    ${reg ? '<div class="mute">At least 8 characters, with a letter and a number.</div>' : ''}
     <div class="err" id="er" role="alert"></div><br>
     <button class="btn block">${reg ? 'Create account' : 'Log in'}</button>
     <p class="mute">${reg ? 'Already have an account? <a href="#/login"><u>Log in</u></a>' : 'New here? <a href="#/register"><u>Sign up</u></a> to get 5% off.'}</p></form>`;
   $('#fm').onsubmit = async ev => {
     ev.preventDefault();
     const email = $('#em').value.trim(), password = $('#pw').value, full_name = reg ? $('#fn').value.trim() : undefined;
-    if (!email || password.length < 6 || (reg && !full_name)) return $('#er').textContent = 'Fill in all fields. Password must be at least 6 characters.';
+    if (!email || !password || (reg && !full_name)) return $('#er').textContent = 'Fill in all fields.';
+    if (reg && !strongPw(password)) return $('#er').textContent = 'Password must be at least 8 characters, with a letter and a number.';
     try {
       if (reg) await api('/auth/register', {method:'POST', body:{full_name, email, password}});
       const d = await api('/auth/login', {method:'POST', body:{email, password}});
@@ -436,10 +461,98 @@ async function pageOrders(){
   try {
     const rows = await api('/orders/my-orders');
     app.innerHTML = '<h1>My orders</h1>' + (rows.length ? `<div class="panel">${rows.map(o => `
-      <div class="row"><div class="info"><b>Order #${esc(o.id)}</b><div class="mute">${o.created_at ? new Date(o.created_at).toLocaleDateString('en-US') : ''}</div></div>
-      <span class="st">${esc(o.status)}</span><b>${money(o.total_amount ?? o.total ?? 0)}</b></div>`).join('')}</div>`
+      <a class="row" href="#/order/${esc(o.id)}"><div class="info"><b>Order #${esc(o.id)}</b><div class="mute">${o.created_at ? new Date(o.created_at).toLocaleDateString('en-US') : ''}</div></div>
+      <span class="st">${esc(o.status)}</span><b>${money(o.total_amount ?? o.total ?? 0)}</b><span class="mute" aria-hidden="true">Details ›</span></a>`).join('')}</div>`
       : '<p class="mute">You have no orders yet.</p>');
   } catch (e) { app.innerHTML = `<h1>My orders</h1><p class="err">${esc(e.message)}</p>`; }
+}
+
+/* ===== Page: profile (view/edit info, change password) ===== */
+async function pageProfile(){
+  if (!token) { location.hash = '#/login'; return; }
+  app.innerHTML = '<h1>My profile</h1><div class="skel"></div>';
+  try { const d = await api('/auth/me', {noMock:!demoMode}); user = d.user || d; store.set('sf_user', user); renderNav(); }
+  catch (e) { if (!user) { app.innerHTML = `<h1>My profile</h1><p class="err">${esc(e.message)}</p>`; return; } }
+  const u = user || {};
+  app.innerHTML = `<h1>My profile</h1><div class="two">
+    <form class="panel f" id="pf" novalidate><b>Account details</b>
+      <label for="pe">Email</label><input id="pe" value="${esc(u.email || '')}" readonly>
+      <label for="pn">Full name</label><input id="pn" required autocomplete="name" value="${esc(u.full_name || '')}">
+      <label for="pp">Phone number</label><input id="pp" inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}">
+      <label for="pa">Address</label><textarea id="pa" rows="3" autocomplete="street-address">${esc(u.address || '')}</textarea>
+      <div class="err" id="pfe" role="alert"></div><br><button class="btn block">Save changes</button></form>
+    <div>
+      <form class="panel f" id="pw" novalidate><b>Change password</b>
+        <label for="cp">Current password</label><input id="cp" type="password" autocomplete="current-password">
+        <label for="np">New password</label><input id="np" type="password" autocomplete="new-password">
+        <div class="mute">At least 8 characters, with a letter and a number.</div>
+        <label for="rp">Confirm new password</label><input id="rp" type="password" autocomplete="new-password">
+        <div class="err" id="pwe" role="alert"></div><br><button class="btn block">Update password</button></form>
+      <div class="panel" style="margin-top:16px"><a class="btn ghost block" href="#/orders">View my orders</a></div>
+    </div></div>`;
+
+  $('#pf').onsubmit = async ev => {
+    ev.preventDefault();
+    const full_name = $('#pn').value.trim(), phone = $('#pp').value.trim(), address = $('#pa').value.trim();
+    if (!full_name) return $('#pfe').textContent = 'Enter your full name.';
+    if (phone && !/^(0|\+84)\d{9,10}$/.test(phone.replace(/\s/g, ''))) return $('#pfe').textContent = 'Enter a valid phone number (e.g. 0901234567).';
+    $('#pfe').textContent = '';
+    try {
+      const d = await api(PROFILE_API, {method:'PUT', body:{full_name, phone, address}});
+      user = {...user, full_name, phone, address, ...((d && (d.user || d)) || {})};
+      store.set('sf_user', user); renderNav(); toast('Profile updated.');
+    } catch (e) { $('#pfe').textContent = e.message; }
+  };
+  $('#pw').onsubmit = async ev => {
+    ev.preventDefault();
+    const current_password = $('#cp').value, new_password = $('#np').value;
+    if (!current_password) return $('#pwe').textContent = 'Enter your current password.';
+    if (!strongPw(new_password)) return $('#pwe').textContent = 'New password must be at least 8 characters, with a letter and a number.';
+    if (new_password !== $('#rp').value) return $('#pwe').textContent = 'New passwords do not match.';
+    $('#pwe').textContent = '';
+    try {
+      await api(PASSWORD_API, {method:'PUT', body:{current_password, new_password}});
+      $('#cp').value = $('#np').value = $('#rp').value = ''; toast('Password updated.');
+    } catch (e) { $('#pwe').textContent = e.message; }
+  };
+}
+
+/* ===== Page: order detail (GET /orders/my-orders/:id, login required) ===== */
+const PAY_LABEL = {cod:'Cash on delivery', card_simulated:'Card payment (simulated)'};
+async function pageOrder(id){
+  if (!token) { location.hash = '#/login'; return; }
+  app.innerHTML = '<p><a href="#/orders" class="mute">← My orders</a></p><div class="skel"></div>';
+  try {
+    const d = await api('/orders/my-orders/' + encodeURIComponent(id));
+    const o = d.order || d;
+    const items = d.items || o.items || [];
+    const n = k => Number(o[k] ?? 0);
+    const rows = items.map(it => {
+      const price = Number(it.unit_price ?? it.price ?? 0), qty = Number(it.quantity ?? it.qty ?? 0);
+      const line = Number(it.line_total ?? it.subtotal ?? price * qty);
+      return `<div class="row"><div class="info"><b>${esc(it.product_name ?? it.name ?? 'Product')}</b>
+        <div class="mute">Size ${esc(it.size ?? '-')} · ${esc(it.color ?? '-')}</div>
+        <div class="mute">${qty} × ${money(price)}</div></div><b>${money(line)}</b></div>`;
+    }).join('');
+    const sum = (label, v, cls) => `<div class="sum ${cls || ''}"><span>${label}</span><span>${v}</span></div>`;
+    app.innerHTML = `<p><a href="#/orders" class="mute">← My orders</a></p>
+      <h1>Order #${esc(o.id ?? id)} <span class="st">${esc(o.status || '')}</span></h1>
+      <p class="mute">${o.created_at ? 'Placed on ' + new Date(o.created_at).toLocaleDateString('en-US') : ''}</p>
+      <div class="two"><div class="panel"><b>Items</b>${rows || '<p class="mute">No items found for this order.</p>'}</div>
+      <div><div class="panel">${sum('Subtotal', money(n('subtotal')))}
+        ${n('member_discount') ? sum('Member discount (5%)', '−' + money(n('member_discount')), 'disc') : ''}
+        ${n('coupon_discount') ? sum('Coupon discount' + (o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''), '−' + money(n('coupon_discount')), 'disc') : ''}
+        ${sum('Delivery fee', n('delivery_fee') ? money(n('delivery_fee')) : 'Free')}
+        ${sum('Total', money(n('total_amount') || n('total')), 't')}</div>
+      <div class="panel" style="margin-top:16px"><dl class="kv">
+        <dt>Status</dt><dd>${esc(o.status || '-')}</dd>
+        <dt>Payment</dt><dd>${esc(PAY_LABEL[o.payment_method] || o.payment_method || '-')}</dd>
+        <dt>Name</dt><dd>${esc(o.customer_name || '-')}</dd>
+        <dt>Phone</dt><dd>${esc(o.customer_phone || '-')}</dd>
+        <dt>Address</dt><dd>${esc(o.shipping_address || '-')}</dd></dl></div></div></div>`;
+  } catch (e) {
+    app.innerHTML = `<p><a href="#/orders" class="mute">← My orders</a></p><h1>Order #${esc(id)}</h1><p class="err">${esc(e.message)}</p>`;
+  }
 }
 
 /* ===== Router (hash) ===== */
@@ -452,6 +565,8 @@ function route(){
   else if (page === 'login') pageAuth(false);
   else if (page === 'register') pageAuth(true);
   else if (page === 'orders') pageOrders();
+  else if (page === 'order') pageOrder(arg);
+  else if (page === 'profile') pageProfile();
   else if (page === 'products') pageProducts(arg);
   else pageHome();
 }
