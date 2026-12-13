@@ -80,6 +80,10 @@ h2{font-size:1.25rem;margin:32px 0 14px;letter-spacing:-.3px}
 .f label.po span{display:flex;flex-direction:column}
 .cp{display:flex;gap:8px;margin:12px 0 4px}
 .cp input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;text-transform:uppercase}
+a.row{color:inherit}
+a.row:hover{background:var(--acc2)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
 @media(max-width:760px){.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -172,7 +176,20 @@ function mockApi(path, opts){
   if (path === '/auth/register') return {token:'demo', user:{id:1,full_name:opts.body.full_name,email:opts.body.email,role:'customer'}};
   if (path === '/orders/quote') return mockQuote(opts.body);
   if (path === '/orders/checkout') return {order_id:Math.floor(Math.random()*9000+1000), total_amount: mockQuote(opts.body).total_amount};
-  if (path === '/orders/my-orders') return [];
+  if (path.startsWith('/orders/my-orders/')) {
+    const id = path.split('/')[3];
+    const base = {customer_name:'Demo User', customer_phone:'0901234567', shipping_address:'12 Nguyen Hue, District 1, Ho Chi Minh City'};
+    if (id === '1001') return {...base, id:1001, status:'Shipped', created_at:'2026-12-10T09:30:00Z', payment_method:'card_simulated', coupon_code:'WELCOME10',
+      subtotal:398000, member_discount:19900, coupon_discount:37810, delivery_fee:30000, total_amount:370290,
+      items:[{product_name:'Basic Cotton T-shirt', size:'M', color:'Black', quantity:2, unit_price:199000}]};
+    if (id === '1002') return {...base, id:1002, status:'Pending', created_at:'2026-12-12T14:05:00Z', payment_method:'cod',
+      subtotal:499000, member_discount:0, coupon_discount:0, delivery_fee:30000, total_amount:529000,
+      items:[{product_name:'Fleece Hoodie', size:'L', color:'White', quantity:1, unit_price:499000}]};
+    throw new Error('Order not found');
+  }
+  if (path === '/orders/my-orders') return [
+    {id:1002, status:'Pending', created_at:'2026-12-12T14:05:00Z', total_amount:529000},
+    {id:1001, status:'Shipped', created_at:'2026-12-10T09:30:00Z', total_amount:370290}];
   throw new Error('No API available for ' + m + ' ' + path);
 }
 
@@ -436,10 +453,48 @@ async function pageOrders(){
   try {
     const rows = await api('/orders/my-orders');
     app.innerHTML = '<h1>My orders</h1>' + (rows.length ? `<div class="panel">${rows.map(o => `
-      <div class="row"><div class="info"><b>Order #${esc(o.id)}</b><div class="mute">${o.created_at ? new Date(o.created_at).toLocaleDateString('en-US') : ''}</div></div>
-      <span class="st">${esc(o.status)}</span><b>${money(o.total_amount ?? o.total ?? 0)}</b></div>`).join('')}</div>`
+      <a class="row" href="#/order/${esc(o.id)}"><div class="info"><b>Order #${esc(o.id)}</b><div class="mute">${o.created_at ? new Date(o.created_at).toLocaleDateString('en-US') : ''}</div></div>
+      <span class="st">${esc(o.status)}</span><b>${money(o.total_amount ?? o.total ?? 0)}</b><span class="mute" aria-hidden="true">Details ›</span></a>`).join('')}</div>`
       : '<p class="mute">You have no orders yet.</p>');
   } catch (e) { app.innerHTML = `<h1>My orders</h1><p class="err">${esc(e.message)}</p>`; }
+}
+
+/* ===== Page: order detail (GET /orders/my-orders/:id, login required) ===== */
+const PAY_LABEL = {cod:'Cash on delivery', card_simulated:'Card payment (simulated)'};
+async function pageOrder(id){
+  if (!token) { location.hash = '#/login'; return; }
+  app.innerHTML = '<p><a href="#/orders" class="mute">← My orders</a></p><div class="skel"></div>';
+  try {
+    const d = await api('/orders/my-orders/' + encodeURIComponent(id));
+    const o = d.order || d;
+    const items = d.items || o.items || [];
+    const n = k => Number(o[k] ?? 0);
+    const rows = items.map(it => {
+      const price = Number(it.unit_price ?? it.price ?? 0), qty = Number(it.quantity ?? it.qty ?? 0);
+      const line = Number(it.line_total ?? it.subtotal ?? price * qty);
+      return `<div class="row"><div class="info"><b>${esc(it.product_name ?? it.name ?? 'Product')}</b>
+        <div class="mute">Size ${esc(it.size ?? '-')} · ${esc(it.color ?? '-')}</div>
+        <div class="mute">${qty} × ${money(price)}</div></div><b>${money(line)}</b></div>`;
+    }).join('');
+    const sum = (label, v, cls) => `<div class="sum ${cls || ''}"><span>${label}</span><span>${v}</span></div>`;
+    app.innerHTML = `<p><a href="#/orders" class="mute">← My orders</a></p>
+      <h1>Order #${esc(o.id ?? id)} <span class="st">${esc(o.status || '')}</span></h1>
+      <p class="mute">${o.created_at ? 'Placed on ' + new Date(o.created_at).toLocaleDateString('en-US') : ''}</p>
+      <div class="two"><div class="panel"><b>Items</b>${rows || '<p class="mute">No items found for this order.</p>'}</div>
+      <div><div class="panel">${sum('Subtotal', money(n('subtotal')))}
+        ${n('member_discount') ? sum('Member discount (5%)', '−' + money(n('member_discount')), 'disc') : ''}
+        ${n('coupon_discount') ? sum('Coupon discount' + (o.coupon_code ? ' (' + esc(o.coupon_code) + ')' : ''), '−' + money(n('coupon_discount')), 'disc') : ''}
+        ${sum('Delivery fee', n('delivery_fee') ? money(n('delivery_fee')) : 'Free')}
+        ${sum('Total', money(n('total_amount') || n('total')), 't')}</div>
+      <div class="panel" style="margin-top:16px"><dl class="kv">
+        <dt>Status</dt><dd>${esc(o.status || '-')}</dd>
+        <dt>Payment</dt><dd>${esc(PAY_LABEL[o.payment_method] || o.payment_method || '-')}</dd>
+        <dt>Name</dt><dd>${esc(o.customer_name || '-')}</dd>
+        <dt>Phone</dt><dd>${esc(o.customer_phone || '-')}</dd>
+        <dt>Address</dt><dd>${esc(o.shipping_address || '-')}</dd></dl></div></div></div>`;
+  } catch (e) {
+    app.innerHTML = `<p><a href="#/orders" class="mute">← My orders</a></p><h1>Order #${esc(id)}</h1><p class="err">${esc(e.message)}</p>`;
+  }
 }
 
 /* ===== Router (hash) ===== */
@@ -452,6 +507,7 @@ function route(){
   else if (page === 'login') pageAuth(false);
   else if (page === 'register') pageAuth(true);
   else if (page === 'orders') pageOrders();
+  else if (page === 'order') pageOrder(arg);
   else if (page === 'products') pageProducts(arg);
   else pageHome();
 }
