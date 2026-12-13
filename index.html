@@ -62,6 +62,24 @@ h1{font-size:1.6rem;margin:0 0 16px;letter-spacing:-.4px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.on{opacity:1}
 .skel{height:300px;border-radius:var(--r);background:#e7e9ee}
+h2{font-size:1.25rem;margin:32px 0 14px;letter-spacing:-.3px}
+.hero{background:var(--acc);color:#fff;border-radius:14px;padding:44px 28px;margin-bottom:8px}
+.hero h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.1;margin:0 0 10px;max-width:16ch}
+.hero p{margin:0 0 20px;max-width:46ch;opacity:.92}
+.hero .btn{background:#fff;color:var(--acc);margin:0 8px 8px 0}
+.hero .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 16px;font-weight:700;text-align:center}
+.cat:hover{border-color:var(--acc);color:var(--acc)}
+.tag{position:absolute;top:10px;left:10px;background:#fff;color:var(--acc);font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px}
+.card{position:relative}
+.pay{display:grid;gap:8px}
+.f label.po{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.f label.po:has(input:checked){border-color:var(--acc);background:var(--acc2)}
+.f label.po input{width:auto;margin-top:5px}
+.f label.po span{display:flex;flex-direction:column}
+.cp{display:flex;gap:8px;margin:12px 0 4px}
+.cp input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;text-transform:uppercase}
 @media(max-width:760px){.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -92,6 +110,7 @@ const store = {
 let cart = store.get('sf_cart', []);   // [{variantId, productId, name, size, color, price, qty, stock}]
 let token = store.get('sf_token', null);
 let user = store.get('sf_user', null);
+let couponCode = null;                 // coupon code accepted by /orders/quote
 const saveCart = () => { store.set('sf_cart', cart); renderNav(); };
 
 /* ===== API calls with Fetch (async) - response format {success, message, data} ===== */
@@ -120,13 +139,30 @@ const MOCK_CATS = [{id:1,name:'T-shirts'},{id:2,name:'Polo shirts'},{id:3,name:'
 const mkVars = (base, id0) => ['S','M','L','XL'].flatMap((s,i) => ['Black','White','Navy'].map((c,j) =>
   ({id:id0 + i*3 + j, size:s, color:c, price:base, stock:(i+j)%4===3 ? 0 : 3 + i + j})));
 const MOCK_PRODUCTS = [
-  {id:1,name:'Basic Cotton T-shirt',category_id:1,category_name:'T-shirts',description:'100% cotton, regular fit, soft and breathable.',variants:mkVars(199000,100)},
+  {id:1,is_featured:true,name:'Basic Cotton T-shirt',category_id:1,category_name:'T-shirts',description:'100% cotton, regular fit, soft and breathable.',variants:mkVars(199000,100)},
   {id:2,name:'Oversize Graphic T-shirt',category_id:1,category_name:'T-shirts',description:'Relaxed fit with a front graphic print.',variants:mkVars(259000,200)},
-  {id:3,name:'Classic Pique Polo',category_id:2,category_name:'Polo shirts',description:'Stretch pique fabric with a clean collar.',variants:mkVars(329000,300)},
+  {id:3,is_featured:true,name:'Classic Pique Polo',category_id:2,category_name:'Polo shirts',description:'Stretch pique fabric with a clean collar.',variants:mkVars(329000,300)},
   {id:4,name:'Sport Dry Polo',category_id:2,category_name:'Polo shirts',description:'Quick-dry fabric for work and workouts.',variants:mkVars(359000,400)},
-  {id:5,name:'Fleece Hoodie',category_id:3,category_name:'Hoodies',description:'Thick fleece with a double-layer hood.',variants:mkVars(499000,500)},
-  {id:6,name:'Essential Zip Hoodie',category_id:3,category_name:'Hoodies',description:'Full zip with a kangaroo pocket, warm and easy to layer.',variants:mkVars(549000,600)}
+  {id:5,is_featured:true,name:'Fleece Hoodie',category_id:3,category_name:'Hoodies',description:'Thick fleece with a double-layer hood.',variants:mkVars(499000,500)},
+  {id:6,is_featured:true,name:'Essential Zip Hoodie',category_id:3,category_name:'Hoodies',description:'Full zip with a kangaroo pocket, warm and easy to layer.',variants:mkVars(549000,600)}
 ];
+function mockQuote(body){
+  const find = id => { for (const p of MOCK_PRODUCTS) { const v = p.variants.find(x => x.id === id); if (v) return v; } return null; };
+  const subtotal = body.items.reduce((sum, i) => sum + (find(i.variant_id)?.price || 0) * i.quantity, 0);
+  const member_discount = token ? Math.round(subtotal * 0.05) : 0;
+  const after = subtotal - member_discount;
+  let coupon_discount = 0, coupon_error = '';
+  const code = (body.coupon_code || '').trim().toUpperCase();
+  if (code) {
+    const rules = {WELCOME10:{min:300000, calc:a => Math.round(a * 0.10)}, FREESHIP30:{min:500000, calc:() => 30000}};
+    const r = rules[code];
+    if (!r) coupon_error = 'This coupon code is invalid or has expired.';
+    else if (subtotal < r.min) coupon_error = `Coupon ${code} needs a minimum order of ${money(r.min)}.`;
+    else coupon_discount = Math.min(after, r.calc(after));
+  }
+  const delivery_fee = 30000;
+  return {subtotal, member_discount, coupon_discount, coupon_error, delivery_fee, total_amount: after - coupon_discount + delivery_fee};
+}
 function mockApi(path, opts){
   const m = opts.method || 'GET';
   if (path === '/categories') return MOCK_CATS;
@@ -134,7 +170,8 @@ function mockApi(path, opts){
   if (path.startsWith('/products')) return MOCK_PRODUCTS;
   if (path === '/auth/login') { token = 'demo'; return {token:'demo', user:{id:1,full_name:'Demo User',email:opts.body.email,role:'customer'}}; }
   if (path === '/auth/register') return {token:'demo', user:{id:1,full_name:opts.body.full_name,email:opts.body.email,role:'customer'}};
-  if (path === '/orders/checkout') return {order_id:Math.floor(Math.random()*9000+1000), total:opts.body.total_preview};
+  if (path === '/orders/quote') return mockQuote(opts.body);
+  if (path === '/orders/checkout') return {order_id:Math.floor(Math.random()*9000+1000), total_amount: mockQuote(opts.body).total_amount};
   if (path === '/orders/my-orders') return [];
   throw new Error('No API available for ' + m + ' ' + path);
 }
@@ -152,7 +189,8 @@ const isMember = () => !!(token && user && user.role !== 'admin');
 function renderNav(){
   const n = cart.reduce((s,i) => s + i.qty, 0);
   $('#nav').innerHTML = `
-    <a href="#/">Products</a>
+    <a href="#/">Home</a>
+    <a href="#/products">Products</a>
     <a href="#/cart">Cart${n ? `<span class="badge">${n}</span>` : ''}</a>
     ${user ? `<a href="#/orders">My orders</a><button id="lo">Log out (${esc(user.full_name || user.email)})</button>`
            : `<a href="#/login">Log in</a><a href="#/register">Sign up</a>`}`;
@@ -172,14 +210,47 @@ function addToCart(p, v, qty){
   else cart.push({variantId:v.id, productId:p.id, name:p.name, size:v.size, color:v.color, price:+v.price, qty, stock:v.stock});
   saveCart(); toast('Added to cart.');
 }
-function totals(){
-  const subtotal = cart.reduce((s,i) => s + i.price * i.qty, 0);
-  const discount = isMember() ? Math.round(subtotal * MEMBER_RATE) : 0;
-  return {subtotal, discount, total: subtotal - discount};
+// All amounts come from the backend (POST /orders/quote), so the UI never calculates prices itself
+const cartItems = () => cart.map(i => ({variant_id:i.variantId, quantity:i.qty}));
+const getQuote = code => api('/orders/quote', {method:'POST', body:{items:cartItems(), coupon_code: code || undefined}});
+function summaryHTML(q, payName){
+  const n = k => Number(q[k] || 0);
+  return `<div class="sum"><span>Subtotal</span><span>${money(n('subtotal'))}</span></div>
+    ${n('member_discount') ? `<div class="sum disc"><span>Member discount (5%)</span><span>−${money(n('member_discount'))}</span></div>` : ''}
+    ${n('coupon_discount') ? `<div class="sum disc"><span>Coupon discount${couponCode ? ' (' + esc(couponCode) + ')' : ''}</span><span>−${money(n('coupon_discount'))}</span></div>` : ''}
+    <div class="sum"><span>Delivery fee</span><span>${n('delivery_fee') ? money(n('delivery_fee')) : 'Free'}</span></div>
+    ${payName ? `<div class="sum mute"><span>Payment</span><span>${esc(payName)}</span></div>` : ''}
+    <div class="sum t"><span>Total</span><span>${money(n('total_amount'))}</span></div>`;
+}
+
+/* ===== Page: home (hero + featured + categories) ===== */
+const cardHTML = (p, tag) => `
+  <a class="card" href="#/product/${p.id}">${tag ? '<span class="tag">Featured</span>' : ''}${thumb(p)}
+  <div class="in"><h3>${esc(p.name)}</h3><div class="mute">${esc(p.category_name || '')}</div>
+  <div class="price">${money(minPrice(p))}</div></div></a>`;
+
+async function pageHome(){
+  app.innerHTML = `<section class="hero"><h1>Everyday basics, made to last.</h1>
+    <p>T-shirts, polos and hoodies in every size and color.${isMember() ? '' : ' Members get 5% off every order.'}</p>
+    <a class="btn" href="#/products">Shop all products</a>
+    ${isMember() ? '' : '<a class="btn ghost" href="#/register">Join for 5% off</a>'}</section>
+    <div id="demo"></div>
+    <h2>Featured</h2><div class="grid" id="feat">${'<div class="skel"></div>'.repeat(4)}</div>
+    <h2>Shop by category</h2><div class="cats" id="cats"></div>`;
+  try {
+    const [cats, prods] = await Promise.all([api('/categories'), api('/products')]);
+    $('#demo').innerHTML = demoMode ? '<div class="msg warn">Cannot reach the backend. Showing sample data.</div>' : '';
+    // Uses is_featured from the API when present; otherwise shows the first 4 products
+    let feat = prods.filter(p => p.is_featured);
+    const flagged = feat.length > 0;
+    if (!flagged) feat = prods;
+    $('#feat').innerHTML = feat.slice(0, 4).map(p => cardHTML(p, flagged)).join('') || '<p class="mute">No products yet.</p>';
+    $('#cats').innerHTML = cats.map(c => `<a class="cat" href="#/products/${c.id}">${esc(c.name)}</a>`).join('');
+  } catch (e) { $('#feat').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
 /* ===== Page: product list ===== */
-async function pageHome(){
+async function pageProducts(preCat){
   app.innerHTML = `<h1>Products</h1>
     <div class="tools"><input id="q" type="search" placeholder="Search T-shirts, polos, hoodies..." aria-label="Search products">
     <select id="cat" aria-label="Category"><option value="">All categories</option></select></div>
@@ -191,12 +262,10 @@ async function pageHome(){
     const draw = () => {
       const q = $('#q').value.trim().toLowerCase(), c = $('#cat').value;
       const rows = prods.filter(p => (!c || p.category_id == c) && p.name.toLowerCase().includes(q));
-      $('#list').innerHTML = rows.length ? rows.map(p => `
-        <a class="card" href="#/product/${p.id}">${thumb(p)}
-        <div class="in"><h3>${esc(p.name)}</h3><div class="mute">${esc(p.category_name || '')}</div>
-        <div class="price">${money(minPrice(p))}</div></div></a>`).join('')
+      $('#list').innerHTML = rows.length ? rows.map(p => cardHTML(p)).join('')
         : '<p class="mute">No products found. Try a different keyword or category.</p>';
     };
+    if (preCat) $('#cat').value = preCat;
     $('#q').oninput = draw; $('#cat').onchange = draw; draw();
   } catch (e) { $('#list').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -212,7 +281,7 @@ async function pageProduct(id){
     const draw = () => {
       const v = find();
       const avail = (s, c) => vs.some(x => x.size === (s ?? x.size) && x.color === (c ?? x.color) && x.stock > 0);
-      app.innerHTML = `<p><a href="#/" class="mute">← All products</a></p>
+      app.innerHTML = `<p><a href="#/products" class="mute">← All products</a></p>
       <div class="detail">${thumb(p)}<div>
         <h1>${esc(p.name)}</h1><div class="mute">${esc(p.category_name || '')}</div>
         <p>${esc(p.description || '')}</p>
@@ -231,22 +300,19 @@ async function pageProduct(id){
       $('#add').onclick = () => addToCart(p, find(), qty);
     };
     draw();
-  } catch (e) { app.innerHTML = `<p class="err">${esc(e.message)}</p><a class="btn ghost" href="#/">Back to products</a>`; }
+  } catch (e) { app.innerHTML = `<p class="err">${esc(e.message)}</p><a class="btn ghost" href="#/products">Back to products</a>`; }
 }
 
 /* ===== Page: cart ===== */
 function pageCart(){
-  if (!cart.length) { app.innerHTML = '<h1>Cart</h1><p class="mute">Your cart is empty.</p><a class="btn" href="#/">Browse products</a>'; return; }
-  const t = totals();
+  if (!cart.length) { app.innerHTML = '<h1>Cart</h1><p class="mute">Your cart is empty.</p><a class="btn" href="#/products">Browse products</a>'; return; }
   app.innerHTML = `<h1>Cart</h1><div class="two"><div class="panel">${cart.map((i, k) => `
     <div class="row"><div class="thumb" style="background:${colors[i.productId % colors.length]}">${esc(i.name[0])}</div>
     <div class="info"><b>${esc(i.name)}</b><div class="mute">${esc(i.size)} · ${esc(i.color)}</div><div>${money(i.price)}</div></div>
     <div class="qty"><button data-d="${k}" data-n="-1" aria-label="Decrease quantity">−</button><span>${i.qty}</span><button data-d="${k}" data-n="1" aria-label="Increase quantity">+</button></div>
     <button class="chip" data-rm="${k}" aria-label="Remove item">Remove</button></div>`).join('')}</div>
-    <div class="panel"><div class="sum"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>
-    ${isMember() ? `<div class="sum disc"><span>Member discount (5%)</span><span>−${money(t.discount)}</span></div>`
-      : '<div class="mute">Log in to get 5% off.</div>'}
-    <div class="sum t"><span>Total</span><span>${money(t.total)}</span></div><br>
+    <div class="panel"><div id="sm" class="mute">Calculating totals…</div>
+    ${isMember() ? '' : '<div class="mute">Log in to get 5% off.</div>'}<br>
     <a class="btn block" href="#/checkout">Checkout</a></div></div>`;
   app.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
     const i = cart[b.dataset.d], n = i.qty + +b.dataset.n;
@@ -255,36 +321,86 @@ function pageCart(){
     i.qty = n; saveCart(); pageCart();
   });
   app.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { cart.splice(b.dataset.rm, 1); saveCart(); pageCart(); });
+  getQuote(null)
+    .then(q => { if ($('#sm')) $('#sm').innerHTML = summaryHTML(q); })
+    .catch(e => { if ($('#sm')) $('#sm').innerHTML = `<span class="err">${esc(e.message)}</span>`; });
 }
+
+/* ===== Payment methods - must match the backend: 'cod' and 'card_simulated' ===== */
+const PAY = [
+  {id:'cod', name:'Cash on delivery', note:'Pay in cash when your order arrives.', after:'Please prepare the exact amount for the courier.'},
+  {id:'card_simulated', name:'Card payment (simulated)', note:'Demo only: no real card is charged and no card details are collected.', after:'Your order is recorded as paid with a simulated card.'}
+];
 
 /* ===== Page: checkout (guest or member) ===== */
 function pageCheckout(){
   if (!cart.length) { location.hash = '#/cart'; return; }
-  const t = totals(), u = user || {};
+  const u = user || {};
+  let q = null;
   app.innerHTML = `<h1>Checkout</h1><div class="two"><form class="panel f" id="fm" novalidate>
     ${isMember() ? '' : '<div class="msg">You can check out as a guest. <a href="#/login"><u>Log in</u></a> to get 5% off.</div>'}
     <label for="nm">Full name</label><input id="nm" required autocomplete="name" value="${esc(u.full_name || '')}">
     <label for="ph">Phone number</label><input id="ph" required inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}">
     <label for="ad">Shipping address</label><textarea id="ad" rows="3" required autocomplete="street-address">${esc(u.address || '')}</textarea>
+    <label id="pml">Payment method</label>
+    <div class="pay" role="radiogroup" aria-labelledby="pml">${PAY.map((m, i) => `
+      <label class="po"><input type="radio" name="pm" value="${m.id}" ${i ? '' : 'checked'}><span><b>${m.name}</b><span class="mute">${m.note}</span></span></label>`).join('')}</div>
     <div class="err" id="er" role="alert"></div><br>
-    <button class="btn block" id="go">Place order</button></form>
+    <button class="btn block" id="go" disabled>Place order</button></form>
     <div class="panel"><b>Your order</b>${cart.map(i => `<div class="sum mute"><span>${esc(i.name)} (${esc(i.size)}/${esc(i.color)}) ×${i.qty}</span><span>${money(i.price*i.qty)}</span></div>`).join('')}
-    <div class="sum"><span>Subtotal</span><span>${money(t.subtotal)}</span></div>
-    ${t.discount ? `<div class="sum disc"><span>Member discount</span><span>−${money(t.discount)}</span></div>` : ''}
-    <div class="sum t"><span>Total</span><span>${money(t.total)}</span></div></div></div>`;
+    <div class="cp"><input id="cc" placeholder="Coupon code" aria-label="Coupon code" value="${esc(couponCode || '')}"><button class="btn ghost" id="ca" type="button">${couponCode ? 'Remove' : 'Apply'}</button></div>
+    <div class="mute" id="cm" role="status"></div>
+    <div id="sm" style="margin-top:8px"><span class="mute">Calculating totals…</span></div></div></div>`;
+
+  const curPay = () => PAY.find(m => m.id === document.querySelector('input[name=pm]:checked').value);
+  const draw = () => { const el = $('#sm'); if (el && q) el.innerHTML = summaryHTML(q, curPay().name); };
+  // Ask the backend for the totals; the Place order button stays disabled until a quote is available
+  const load = async code => {
+    $('#go').disabled = true;
+    try { q = await getQuote(code); $('#go').disabled = false; }
+    catch (e) { q = null; if ($('#sm')) $('#sm').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    return q;
+  };
+  document.querySelectorAll('input[name=pm]').forEach(r => r.onchange = draw);
+
+  $('#ca').onclick = async () => {
+    if (couponCode) { couponCode = null; $('#cc').value = ''; $('#cm').textContent = ''; $('#ca').textContent = 'Apply'; await load(null); draw(); return; }
+    const code = $('#cc').value.trim().toUpperCase();
+    if (!code) { $('#cm').innerHTML = '<span class="err">Enter a coupon code.</span>'; return; }
+    $('#ca').disabled = true;
+    const r = await load(code);
+    $('#ca').disabled = false;
+    if (!r) return;
+    if (r.coupon_error) $('#cm').innerHTML = `<span class="err">${esc(r.coupon_error)}</span>`;
+    else { couponCode = code; $('#cm').innerHTML = '<span class="disc">Coupon applied.</span>'; $('#ca').textContent = 'Remove'; }
+    draw();
+  };
+  $('#cc').onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); $('#ca').click(); } };
+
+  load(couponCode).then(async r => {
+    if (r && r.coupon_error) {
+      $('#cm').innerHTML = `<span class="err">${esc(r.coupon_error)}</span>`;
+      couponCode = null; $('#cc').value = ''; $('#ca').textContent = 'Apply'; await load(null);
+    }
+    draw();
+  });
+
   $('#fm').onsubmit = async ev => {
     ev.preventDefault();
+    const pm = curPay();
     const name = $('#nm').value.trim(), phone = $('#ph').value.trim(), address = $('#ad').value.trim();
     if (!name || !address) return $('#er').textContent = 'Enter your full name and shipping address.';
     if (!/^(0|\+84)\d{9,10}$/.test(phone.replace(/\s/g, ''))) return $('#er').textContent = 'Enter a valid phone number (e.g. 0901234567).';
     $('#er').textContent = ''; $('#go').disabled = true; $('#go').textContent = 'Placing order...';
     try {
-      // The server verifies variants, prices and stock, and applies the discount. The client only sends variant_id + quantity.
+      // The server re-checks variants, stock, coupon and totals; the client only sends ids, quantities and the coupon code
       const data = await api('/orders/checkout', {method:'POST', body:{
-        customer_name:name, customer_phone:phone, shipping_address:address,
-        items: cart.map(i => ({variant_id:i.variantId, quantity:i.qty})), total_preview:t.total }});
-      cart = []; saveCart();
-      app.innerHTML = `<div class="msg ok"><b>Order placed!</b><br>Order number: #${esc(data.order_id ?? data.id ?? '')}</div><a class="btn" href="#/">Continue shopping</a>`;
+        customer_name:name, customer_phone:phone, shipping_address:address, payment_method:pm.id,
+        items: cartItems(), coupon_code: couponCode || undefined }});
+      const paid = data.total_amount ?? data.total ?? (q && q.total_amount);
+      cart = []; couponCode = null; saveCart();
+      app.innerHTML = `<div class="msg ok"><b>Order placed!</b><br>Order number: #${esc(data.order_id ?? data.id ?? '')}
+        ${paid != null ? `<br>Total: ${money(paid)}` : ''}<br>Payment: ${pm.name}. ${pm.after}</div><a class="btn" href="#/products">Continue shopping</a>`;
     } catch (e) { $('#er').textContent = e.message; $('#go').disabled = false; $('#go').textContent = 'Place order'; }
   };
 }
@@ -336,6 +452,7 @@ function route(){
   else if (page === 'login') pageAuth(false);
   else if (page === 'register') pageAuth(true);
   else if (page === 'orders') pageOrders();
+  else if (page === 'products') pageProducts(arg);
   else pageHome();
 }
 addEventListener('hashchange', route);
