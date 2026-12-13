@@ -99,7 +99,9 @@ a.row:hover{background:var(--acc2)}
 <script>
 /* ===== Config ===== */
 const API = '/api';            // Base URL from the API convention
-const MEMBER_RATE = 0.05;      // 5% member discount
+const MEMBER_RATE = 0.05;
+const PROFILE_API = '/auth/profile';    // PUT {full_name, phone, address} - confirm the real path with Huy
+const PASSWORD_API = '/auth/password';  // PUT {current_password, new_password} - confirm the real path with Huy      // 5% member discount
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const money = n => Number(n).toLocaleString('en-US') + ' ₫';
@@ -174,6 +176,9 @@ function mockApi(path, opts){
   if (path.startsWith('/products')) return MOCK_PRODUCTS;
   if (path === '/auth/login') { token = 'demo'; return {token:'demo', user:{id:1,full_name:'Demo User',email:opts.body.email,role:'customer'}}; }
   if (path === '/auth/register') return {token:'demo', user:{id:1,full_name:opts.body.full_name,email:opts.body.email,role:'customer'}};
+  if (path === '/auth/me') return {user};
+  if (path === PROFILE_API && opts.method === 'PUT') return {user:{...user, ...opts.body}};
+  if (path === PASSWORD_API && opts.method === 'PUT') return null;
   if (path === '/orders/quote') return mockQuote(opts.body);
   if (path === '/orders/checkout') return {order_id:Math.floor(Math.random()*9000+1000), total_amount: mockQuote(opts.body).total_amount};
   if (path.startsWith('/orders/my-orders/')) {
@@ -201,6 +206,7 @@ function thumb(p){
   return `<div class="thumb" style="background:${colors[p.id % colors.length]}">${img}</div>`;
 }
 const minPrice = p => p.variants?.length ? Math.min(...p.variants.map(v => +v.price)) : +(p.price ?? p.base_price ?? 0);
+const strongPw = p => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
 const isMember = () => !!(token && user && user.role !== 'admin');
 
 function renderNav(){
@@ -209,7 +215,7 @@ function renderNav(){
     <a href="#/">Home</a>
     <a href="#/products">Products</a>
     <a href="#/cart">Cart${n ? `<span class="badge">${n}</span>` : ''}</a>
-    ${user ? `<a href="#/orders">My orders</a><button id="lo">Log out (${esc(user.full_name || user.email)})</button>`
+    ${user ? `<a href="#/orders">My orders</a><a href="#/profile">Profile</a><button id="lo">Log out</button>`
            : `<a href="#/login">Log in</a><a href="#/register">Sign up</a>`}`;
   const lo = $('#lo'); if (lo) lo.onclick = () => logout();
 }
@@ -427,14 +433,16 @@ function pageAuth(reg){
   app.innerHTML = `<h1>${reg ? 'Sign up' : 'Log in'}</h1><form class="panel f" id="fm" style="max-width:420px" novalidate>
     ${reg ? '<label for="fn">Full name</label><input id="fn" required autocomplete="name">' : ''}
     <label for="em">Email</label><input id="em" type="email" required autocomplete="email">
-    <label for="pw">Password</label><input id="pw" type="password" required minlength="6" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    <label for="pw">Password</label><input id="pw" type="password" required minlength="8" autocomplete="${reg ? 'new-password' : 'current-password'}">
+    ${reg ? '<div class="mute">At least 8 characters, with a letter and a number.</div>' : ''}
     <div class="err" id="er" role="alert"></div><br>
     <button class="btn block">${reg ? 'Create account' : 'Log in'}</button>
     <p class="mute">${reg ? 'Already have an account? <a href="#/login"><u>Log in</u></a>' : 'New here? <a href="#/register"><u>Sign up</u></a> to get 5% off.'}</p></form>`;
   $('#fm').onsubmit = async ev => {
     ev.preventDefault();
     const email = $('#em').value.trim(), password = $('#pw').value, full_name = reg ? $('#fn').value.trim() : undefined;
-    if (!email || password.length < 6 || (reg && !full_name)) return $('#er').textContent = 'Fill in all fields. Password must be at least 6 characters.';
+    if (!email || !password || (reg && !full_name)) return $('#er').textContent = 'Fill in all fields.';
+    if (reg && !strongPw(password)) return $('#er').textContent = 'Password must be at least 8 characters, with a letter and a number.';
     try {
       if (reg) await api('/auth/register', {method:'POST', body:{full_name, email, password}});
       const d = await api('/auth/login', {method:'POST', body:{email, password}});
@@ -457,6 +465,56 @@ async function pageOrders(){
       <span class="st">${esc(o.status)}</span><b>${money(o.total_amount ?? o.total ?? 0)}</b><span class="mute" aria-hidden="true">Details ›</span></a>`).join('')}</div>`
       : '<p class="mute">You have no orders yet.</p>');
   } catch (e) { app.innerHTML = `<h1>My orders</h1><p class="err">${esc(e.message)}</p>`; }
+}
+
+/* ===== Page: profile (view/edit info, change password) ===== */
+async function pageProfile(){
+  if (!token) { location.hash = '#/login'; return; }
+  app.innerHTML = '<h1>My profile</h1><div class="skel"></div>';
+  try { const d = await api('/auth/me', {noMock:!demoMode}); user = d.user || d; store.set('sf_user', user); renderNav(); }
+  catch (e) { if (!user) { app.innerHTML = `<h1>My profile</h1><p class="err">${esc(e.message)}</p>`; return; } }
+  const u = user || {};
+  app.innerHTML = `<h1>My profile</h1><div class="two">
+    <form class="panel f" id="pf" novalidate><b>Account details</b>
+      <label for="pe">Email</label><input id="pe" value="${esc(u.email || '')}" readonly>
+      <label for="pn">Full name</label><input id="pn" required autocomplete="name" value="${esc(u.full_name || '')}">
+      <label for="pp">Phone number</label><input id="pp" inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}">
+      <label for="pa">Address</label><textarea id="pa" rows="3" autocomplete="street-address">${esc(u.address || '')}</textarea>
+      <div class="err" id="pfe" role="alert"></div><br><button class="btn block">Save changes</button></form>
+    <div>
+      <form class="panel f" id="pw" novalidate><b>Change password</b>
+        <label for="cp">Current password</label><input id="cp" type="password" autocomplete="current-password">
+        <label for="np">New password</label><input id="np" type="password" autocomplete="new-password">
+        <div class="mute">At least 8 characters, with a letter and a number.</div>
+        <label for="rp">Confirm new password</label><input id="rp" type="password" autocomplete="new-password">
+        <div class="err" id="pwe" role="alert"></div><br><button class="btn block">Update password</button></form>
+      <div class="panel" style="margin-top:16px"><a class="btn ghost block" href="#/orders">View my orders</a></div>
+    </div></div>`;
+
+  $('#pf').onsubmit = async ev => {
+    ev.preventDefault();
+    const full_name = $('#pn').value.trim(), phone = $('#pp').value.trim(), address = $('#pa').value.trim();
+    if (!full_name) return $('#pfe').textContent = 'Enter your full name.';
+    if (phone && !/^(0|\+84)\d{9,10}$/.test(phone.replace(/\s/g, ''))) return $('#pfe').textContent = 'Enter a valid phone number (e.g. 0901234567).';
+    $('#pfe').textContent = '';
+    try {
+      const d = await api(PROFILE_API, {method:'PUT', body:{full_name, phone, address}});
+      user = {...user, full_name, phone, address, ...((d && (d.user || d)) || {})};
+      store.set('sf_user', user); renderNav(); toast('Profile updated.');
+    } catch (e) { $('#pfe').textContent = e.message; }
+  };
+  $('#pw').onsubmit = async ev => {
+    ev.preventDefault();
+    const current_password = $('#cp').value, new_password = $('#np').value;
+    if (!current_password) return $('#pwe').textContent = 'Enter your current password.';
+    if (!strongPw(new_password)) return $('#pwe').textContent = 'New password must be at least 8 characters, with a letter and a number.';
+    if (new_password !== $('#rp').value) return $('#pwe').textContent = 'New passwords do not match.';
+    $('#pwe').textContent = '';
+    try {
+      await api(PASSWORD_API, {method:'PUT', body:{current_password, new_password}});
+      $('#cp').value = $('#np').value = $('#rp').value = ''; toast('Password updated.');
+    } catch (e) { $('#pwe').textContent = e.message; }
+  };
 }
 
 /* ===== Page: order detail (GET /orders/my-orders/:id, login required) ===== */
@@ -508,6 +566,7 @@ function route(){
   else if (page === 'register') pageAuth(true);
   else if (page === 'orders') pageOrders();
   else if (page === 'order') pageOrder(arg);
+  else if (page === 'profile') pageProfile();
   else if (page === 'products') pageProducts(arg);
   else pageHome();
 }
