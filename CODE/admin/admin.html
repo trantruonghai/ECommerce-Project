@@ -54,11 +54,27 @@
             <label for="productCategory">Category</label>
             <select id="productCategory" required></select>
 
-            <label for="productPrice">Price (VND)</label>
-            <input type="number" id="productPrice" min="0" required placeholder="189000" />
+            <label for="productImageFile">Product Image</label>
+            <input type="file" id="productImageFile" accept="image/jpeg,image/png,image/webp,image/gif" />
+            <small class="hint">JPG, PNG, WEBP or GIF, max 5 MB. Or paste an image URL below.</small>
+            <input type="text" id="productImage" placeholder="/images/tee.jpg" />
+            <img id="productImagePreview" class="img-preview hidden" alt="Image preview" />
 
-            <label for="productImage">Image URL</label>
-            <input type="text" id="productImage" placeholder="images/tee.jpg" />
+            <label>Sizes &amp; Colors</label>
+            <div class="variant-head">
+              <span>Size</span><span>Color</span><span>Price (VND)</span><span>Stock</span><span></span>
+            </div>
+            <div id="variantRows"></div>
+            <button type="button" id="addVariantBtn" class="btn-light btn-sm">+ Add size / color</button>
+            <datalist id="sizeOptions">
+              <option value="S"></option><option value="M"></option><option value="L"></option>
+              <option value="XL"></option><option value="XXL"></option>
+            </datalist>
+            <datalist id="colorOptions">
+              <option value="Black"></option><option value="White"></option><option value="Navy"></option>
+              <option value="Gray"></option><option value="Red"></option><option value="Blue"></option>
+              <option value="Green"></option><option value="Beige"></option>
+            </datalist>
 
             <label for="productDesc">Description</label>
             <textarea id="productDesc" rows="3" placeholder="Product description"></textarea>
@@ -80,8 +96,10 @@
               <thead>
                 <tr>
                   <th>ID</th>
+                  <th>Image</th>
                   <th>Name</th>
                   <th>Category</th>
+                  <th>Sizes / Colors (stock)</th>
                   <th>Price</th>
                   <th>Actions</th>
                 </tr>

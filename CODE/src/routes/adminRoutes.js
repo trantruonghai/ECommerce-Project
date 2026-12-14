@@ -21,6 +21,12 @@ router.get('/products', admin.getProducts);
 router.post('/products', admin.createProduct);
 router.put('/products/:id', admin.updateProduct);
 router.delete('/products/:id', admin.deleteProduct);
+router.delete('/products/:id/variants/:variantId', admin.deleteVariant);
+
+// Image upload: the browser sends the raw image file as the request body (max 5 MB)
+router.post('/upload',
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], limit: '5mb' }),
+  admin.uploadImage);
 
 // Categories
 router.post('/categories', admin.createCategory);

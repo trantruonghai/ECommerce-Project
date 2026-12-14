@@ -215,3 +215,66 @@ th {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Product image + variants (size / color) ---- */
+.hint {
+  display: block;
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: #777;
+}
+
+.img-preview {
+  display: block;
+  margin-top: 8px;
+  max-width: 100%;
+  max-height: 160px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.table-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+  display: block;
+}
+
+.variant-head,
+.variant-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr 0.9fr 32px;
+  gap: 6px;
+  align-items: center;
+}
+
+.variant-head {
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 4px;
+}
+
+.variant-row {
+  margin-bottom: 6px;
+}
+
+.variant-row input {
+  padding: 6px;
+  min-width: 0;
+}
+
+.variant-row .v-remove {
+  padding: 6px 0;
+}
+
+#addVariantBtn {
+  margin-top: 2px;
+}
+
+.variant-list {
+  font-size: 12px;
+  line-height: 1.6;
+}

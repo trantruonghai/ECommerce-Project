@@ -1,4 +1,7 @@
 // Admin Backend – Lăng Minh Đức
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const { pool } = require('../config/db');
 
 const VALID_STATUS = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
@@ -36,6 +39,36 @@ async function withTransaction(fn) {
     client.release();
   }
 }
+
+// ============================== IMAGE UPLOAD ==========================
+// Ảnh được lưu vào thư mục /images ở gốc dự án (server.js đã phục vụ thư mục này).
+const IMAGES_DIR = path.join(__dirname, '..', '..', '..', 'images');
+
+// Kiểm tra loại ảnh bằng "magic bytes", không tin vào tên file hay Content-Type.
+function detectImageExt(buf) {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buf.subarray(0, 4).toString('ascii') === 'GIF8') return 'gif';
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return 'webp';
+  return null;
+}
+
+// Body là file ảnh thô (express.raw), trả về { url: '/images/<tên-file>' }.
+exports.uploadImage = async (req, res) => {
+  const buf = req.body;
+  if (!Buffer.isBuffer(buf) || buf.length === 0) {
+    return fail(res, 400, 'Image file is required (JPG, PNG, WEBP or GIF, max 5 MB)');
+  }
+  const ext = detectImageExt(buf);
+  if (!ext) return fail(res, 400, 'Only JPG, PNG, WEBP or GIF images are allowed');
+  try {
+    await fs.promises.mkdir(IMAGES_DIR, { recursive: true });
+    const name = `upload-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+    await fs.promises.writeFile(path.join(IMAGES_DIR, name), buf);
+    return ok(res, 'Image uploaded successfully', { url: `/images/${name}` }, 201);
+  } catch (err) { return handleError(res, err); }
+};
 
 // ============================== PRODUCTS ==============================
 exports.getProducts = async (req, res) => {
@@ -111,6 +144,20 @@ exports.updateProduct = async (req, res) => {
     });
     if (!product) return fail(res, 404, 'Product not found');
     return ok(res, 'Product updated successfully', product);
+  } catch (err) { return handleError(res, err); }
+};
+
+// Xóa 1 biến thể (size/màu). Biến thể đã có trong đơn hàng thì không xóa được.
+exports.deleteVariant = async (req, res) => {
+  try {
+    const { id, variantId } = req.params;
+    const { rows: [used] } = await pool.query(
+      'SELECT 1 FROM order_items WHERE variant_id=$1 LIMIT 1', [variantId]);
+    if (used) return fail(res, 400, 'This size/color already has orders. Set its stock to 0 instead of deleting it');
+    const { rowCount } = await pool.query(
+      'DELETE FROM product_variants WHERE id=$1 AND product_id=$2', [variantId, id]);
+    if (!rowCount) return fail(res, 404, 'Variant not found');
+    return ok(res, 'Variant deleted successfully');
   } catch (err) { return handleError(res, err); }
 };
 
