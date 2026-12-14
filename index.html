@@ -99,9 +99,8 @@ a.row:hover{background:var(--acc2)}
 <script>
 /* ===== Config ===== */
 const API = '/api';            // Base URL from the API convention
-const MEMBER_RATE = 0.05;
-const PROFILE_API = '/auth/profile';    // PUT {full_name, phone, address} - confirm the real path with Huy
-const PASSWORD_API = '/auth/password';  // PUT {current_password, new_password} - confirm the real path with Huy      // 5% member discount
+const MEMBER_RATE = 0.05;      // 5% member discount (display only)
+const PROFILE_API = '/auth/me';         // PUT {full_name, phone, address} updates the profile (GET returns it)
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const money = n => Number(n).toLocaleString('en-US') + ' ₫';
@@ -176,9 +175,8 @@ function mockApi(path, opts){
   if (path.startsWith('/products')) return MOCK_PRODUCTS;
   if (path === '/auth/login') { token = 'demo'; return {token:'demo', user:{id:1,full_name:'Demo User',email:opts.body.email,role:'customer'}}; }
   if (path === '/auth/register') return {token:'demo', user:{id:1,full_name:opts.body.full_name,email:opts.body.email,role:'customer'}};
-  if (path === '/auth/me') return {user};
   if (path === PROFILE_API && opts.method === 'PUT') return {user:{...user, ...opts.body}};
-  if (path === PASSWORD_API && opts.method === 'PUT') return null;
+  if (path === '/auth/me') return {user};
   if (path === '/orders/quote') return mockQuote(opts.body);
   if (path === '/orders/checkout') return {order_id:Math.floor(Math.random()*9000+1000), total_amount: mockQuote(opts.body).total_amount};
   if (path.startsWith('/orders/my-orders/')) {
@@ -297,7 +295,9 @@ async function pageProducts(preCat){
 async function pageProduct(id){
   app.innerHTML = '<div class="skel"></div>';
   try {
-    const p = await api('/products/' + id), vs = p.variants || [];
+    const p = await api('/products/' + id);
+    // Backend returns stock_quantity; the UI uses v.stock internally (stock is accepted too, for the demo data)
+    const vs = (p.variants || []).map(v => ({...v, stock: Number(v.stock_quantity ?? v.stock ?? 0)}));
     let size = null, color = null, qty = 1;
     const sizes = [...new Set(vs.map(v => v.size))], cols = [...new Set(vs.map(v => v.color))];
     const find = () => vs.find(v => v.size === size && v.color === color);
@@ -481,15 +481,7 @@ async function pageProfile(){
       <label for="pp">Phone number</label><input id="pp" inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}">
       <label for="pa">Address</label><textarea id="pa" rows="3" autocomplete="street-address">${esc(u.address || '')}</textarea>
       <div class="err" id="pfe" role="alert"></div><br><button class="btn block">Save changes</button></form>
-    <div>
-      <form class="panel f" id="pw" novalidate><b>Change password</b>
-        <label for="cp">Current password</label><input id="cp" type="password" autocomplete="current-password">
-        <label for="np">New password</label><input id="np" type="password" autocomplete="new-password">
-        <div class="mute">At least 8 characters, with a letter and a number.</div>
-        <label for="rp">Confirm new password</label><input id="rp" type="password" autocomplete="new-password">
-        <div class="err" id="pwe" role="alert"></div><br><button class="btn block">Update password</button></form>
-      <div class="panel" style="margin-top:16px"><a class="btn ghost block" href="#/orders">View my orders</a></div>
-    </div></div>`;
+    <div class="panel"><a class="btn ghost block" href="#/orders">View my orders</a></div></div>`;
 
   $('#pf').onsubmit = async ev => {
     ev.preventDefault();
@@ -502,18 +494,6 @@ async function pageProfile(){
       user = {...user, full_name, phone, address, ...((d && (d.user || d)) || {})};
       store.set('sf_user', user); renderNav(); toast('Profile updated.');
     } catch (e) { $('#pfe').textContent = e.message; }
-  };
-  $('#pw').onsubmit = async ev => {
-    ev.preventDefault();
-    const current_password = $('#cp').value, new_password = $('#np').value;
-    if (!current_password) return $('#pwe').textContent = 'Enter your current password.';
-    if (!strongPw(new_password)) return $('#pwe').textContent = 'New password must be at least 8 characters, with a letter and a number.';
-    if (new_password !== $('#rp').value) return $('#pwe').textContent = 'New passwords do not match.';
-    $('#pwe').textContent = '';
-    try {
-      await api(PASSWORD_API, {method:'PUT', body:{current_password, new_password}});
-      $('#cp').value = $('#np').value = $('#rp').value = ''; toast('Password updated.');
-    } catch (e) { $('#pwe').textContent = e.message; }
   };
 }
 
