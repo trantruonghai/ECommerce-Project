@@ -248,7 +248,7 @@ categoryForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = categoryIdInput.value;
   const payload = {
-    category_name: categoryNameInput.value.trim(),
+    name: categoryNameInput.value.trim(),
     description: categoryDescInput.value.trim(),
   };
 
@@ -274,7 +274,10 @@ const productForm = document.getElementById("productForm");
 const productIdInput = document.getElementById("productId");
 const productNameInput = document.getElementById("productName");
 const productCategoryInput = document.getElementById("productCategory");
-const productPriceInput = document.getElementById("productPrice");
+const productImageFileInput = document.getElementById("productImageFile");
+const productImagePreview = document.getElementById("productImagePreview");
+const variantRowsEl = document.getElementById("variantRows");
+const addVariantBtn = document.getElementById("addVariantBtn");
 const productImageInput = document.getElementById("productImage");
 const productDescInput = document.getElementById("productDesc");
 const cancelProductBtn = document.getElementById("cancelProductBtn");
@@ -287,10 +290,123 @@ function getCategoryName(product) {
   return found ? found.category_name || found.name : product.category_id || "";
 }
 
+// Giá nằm trong các biến thể (variants); hiển thị giá thấp nhất.
+function getProductPrice(p) {
+  const prices = (p.variants || []).map((v) => Number(v.price)).filter((n) => !isNaN(n));
+  return prices.length ? Math.min(...prices) : p.price;
+}
+
+// ---- Image preview + upload ----
+function updateImagePreview() {
+  const url = productImageInput.value.trim();
+  if (url) {
+    productImagePreview.src = url;
+    productImagePreview.classList.remove("hidden");
+  } else {
+    productImagePreview.removeAttribute("src");
+    productImagePreview.classList.add("hidden");
+  }
+}
+
+productImageInput.addEventListener("input", updateImagePreview);
+
+productImageFileInput.addEventListener("change", async () => {
+  const file = productImageFileInput.files[0];
+  if (!file) return;
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+    showNotify("Only JPG, PNG, WEBP or GIF images are allowed", true);
+    productImageFileInput.value = "";
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    showNotify("Image is too large (max 5 MB)", true);
+    productImageFileInput.value = "";
+    return;
+  }
+  try {
+    const res = await fetch(API_URL + "/admin/upload", {
+      method: "POST",
+      headers: { "Content-Type": file.type, Authorization: "Bearer " + getToken() },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({ message: "Failed to parse server response" }));
+    if (!res.ok) throw new Error(data.message || "Upload failed");
+    productImageInput.value = data.data.url;
+    updateImagePreview();
+    showNotify("Image uploaded");
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+});
+
+// ---- Variants (size / color / price / stock) ----
+function addVariantRow(v = {}) {
+  const row = document.createElement("div");
+  row.className = "variant-row";
+  if (v.id) row.dataset.id = v.id;
+  row.innerHTML = `
+    <input type="text" class="v-size" list="sizeOptions" placeholder="M" maxlength="10" required />
+    <input type="text" class="v-color" list="colorOptions" placeholder="Black" maxlength="30" required />
+    <input type="number" class="v-price" min="0" placeholder="189000" required />
+    <input type="number" class="v-stock" min="0" placeholder="0" required />
+    <button type="button" class="btn-danger btn-sm v-remove" title="Remove">&times;</button>
+  `;
+  row.querySelector(".v-size").value = v.size ?? "";
+  row.querySelector(".v-color").value = v.color ?? "";
+  row.querySelector(".v-price").value = v.price ?? "";
+  row.querySelector(".v-stock").value = v.stock_quantity ?? 100;
+  row.querySelector(".v-remove").addEventListener("click", () => removeVariantRow(row));
+  variantRowsEl.appendChild(row);
+}
+
+async function removeVariantRow(row) {
+  if (variantRowsEl.children.length <= 1) {
+    showNotify("A product needs at least one size / color", true);
+    return;
+  }
+  const variantId = row.dataset.id;
+  if (variantId) {
+    // Already saved in the database -> delete it there too
+    const productId = productIdInput.value;
+    if (!confirm("Delete this size / color from the product?")) return;
+    try {
+      await callApi("/admin/products/" + productId + "/variants/" + variantId, "DELETE");
+      showNotify("Size / color deleted");
+      await loadProducts();
+    } catch (err) {
+      showNotify(err.message, true);
+      return;
+    }
+  }
+  row.remove();
+}
+
+function resetVariantRows(list) {
+  variantRowsEl.innerHTML = "";
+  if (list && list.length) list.forEach((v) => addVariantRow(v));
+  else addVariantRow();
+}
+
+function readVariantRows() {
+  return [...variantRowsEl.querySelectorAll(".variant-row")].map((row) => {
+    const v = {
+      size: row.querySelector(".v-size").value.trim(),
+      color: row.querySelector(".v-color").value.trim(),
+      price: Number(row.querySelector(".v-price").value),
+      stock_quantity: Number(row.querySelector(".v-stock").value),
+    };
+    if (row.dataset.id) v.id = Number(row.dataset.id);
+    return v;
+  });
+}
+
+addVariantBtn.addEventListener("click", () => addVariantRow());
+resetVariantRows(); // start with one empty row
+
 function renderProducts() {
   const tbody = document.getElementById("productList");
   if (!products.length) {
-    tbody.innerHTML = '<tr><td colspan="5">No products found</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7">No products found</td></tr>';
     return;
   }
 
@@ -300,9 +416,15 @@ function renderProducts() {
       return `
         <tr>
           <td>${escapeText(id)}</td>
+          <td>${p.image_url ? `<img class="table-thumb" src="${escapeText(p.image_url)}" alt="" />` : "—"}</td>
           <td>${escapeText(p.product_name || p.name || "")}</td>
           <td>${escapeText(getCategoryName(p))}</td>
-          <td>${escapeText(formatMoney(p.price))}</td>
+          <td class="variant-list">${
+            (p.variants || []).length
+              ? (p.variants || []).map((v) => escapeText(v.size + " / " + v.color + " (" + v.stock_quantity + ")")).join("<br>")
+              : "—"
+          }</td>
+          <td>${escapeText(formatMoney(getProductPrice(p)))}</td>
           <td>
             <button type="button" class="btn-light btn-sm" onclick="editProduct('${escapeText(id)}')">Edit</button>
             <button type="button" class="btn-danger btn-sm" onclick="deleteProduct('${escapeText(id)}')">Delete</button>
@@ -326,6 +448,8 @@ async function loadProducts() {
 function resetProductForm() {
   productForm.reset();
   productIdInput.value = "";
+  resetVariantRows();
+  updateImagePreview();
   document.getElementById("productFormTitle").textContent = "Add Product";
   cancelProductBtn.classList.add("hidden");
 }
@@ -338,8 +462,9 @@ window.editProduct = function (id) {
   productIdInput.value = id;
   productNameInput.value = p.product_name || p.name || "";
   productCategoryInput.value = p.category_id ?? "";
-  productPriceInput.value = p.price ?? "";
-  productImageInput.value = p.image || "";
+  productImageInput.value = p.image_url || p.image || "";
+  updateImagePreview();
+  resetVariantRows(p.variants);
   productDescInput.value = p.description || "";
   document.getElementById("productFormTitle").textContent = "Edit Product #" + id;
   cancelProductBtn.classList.remove("hidden");
@@ -359,12 +484,21 @@ window.deleteProduct = async function (id) {
 productForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const id = productIdInput.value;
+  const variants = readVariantRows();
+  if (!variants.length) return showNotify("Add at least one size / color", true);
+  const seen = new Set();
+  for (const v of variants) {
+    const key = v.size.toLowerCase() + "|" + v.color.toLowerCase();
+    if (seen.has(key)) return showNotify("Duplicate size / color: " + v.size + " / " + v.color, true);
+    seen.add(key);
+  }
+
   const payload = {
-    product_name: productNameInput.value.trim(),
+    name: productNameInput.value.trim(),
     category_id: Number(productCategoryInput.value),
-    price: Number(productPriceInput.value),
-    image: productImageInput.value.trim(),
+    image_url: productImageInput.value.trim(),
     description: productDescInput.value.trim(),
+    variants, // rows with an "id" are updated, rows without are added
   };
 
   try {
