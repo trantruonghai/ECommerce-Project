@@ -295,7 +295,9 @@ async function pageProducts(preCat){
 async function pageProduct(id){
   app.innerHTML = '<div class="skel"></div>';
   try {
-    const p = await api('/products/' + id), vs = p.variants || [];
+    const p = await api('/products/' + id);
+    // Backend returns stock_quantity; the UI uses v.stock internally (stock is accepted too, for the demo data)
+    const vs = (p.variants || []).map(v => ({...v, stock: Number(v.stock_quantity ?? v.stock ?? 0)}));
     let size = null, color = null, qty = 1;
     const sizes = [...new Set(vs.map(v => v.size))], cols = [...new Set(vs.map(v => v.color))];
     const find = () => vs.find(v => v.size === size && v.color === color);
