@@ -37,4 +37,16 @@ router.delete('/categories/:id', admin.deleteCategory);
 router.get('/orders', admin.getOrders);
 router.put('/orders/:id/status', admin.updateOrderStatus);
 
+// Dashboard
+router.get('/dashboard', admin.getDashboard);
+
+// Coupons
+router.get('/coupons', admin.getCoupons);
+router.post('/coupons', admin.createCoupon);
+router.put('/coupons/:id', admin.updateCoupon);
+router.patch('/coupons/:id/toggle', admin.toggleCoupon);
+
+// Reports
+router.get('/reports/sales', admin.getSalesReport);
+
 module.exports = router;

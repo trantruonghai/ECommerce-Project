@@ -6,11 +6,7 @@ const { pool } = require('../config/db');
 
 const VALID_STATUS = ['pending', 'confirmed', 'shipping', 'completed', 'cancelled'];
 
-// Dùng chung helper response của nhóm (utils/response.js):
-//   sendSuccess(res, status, message, data)   sendError(res, status, message)
 const { sendSuccess, sendError } = require('../utils/response');
-
-// Wrapper giữ nguyên cách gọi ok(res, message, data, status) trong file này.
 const ok = (res, message, data = null, status = 200) =>
   sendSuccess(res, status, message, data);
 const fail = (res, status, message) => sendError(res, status, message);
@@ -264,4 +260,272 @@ exports.updateOrderStatus = async (req, res) => {
     if (result.error) return fail(res, result.error[0], result.error[1]);
     return ok(res, 'Order status updated successfully', result.updated);
   } catch (err) { return handleError(res, err); }
+};
+// GET /api/admin/dashboard?days=7 (hoặc 30)
+exports.getDashboard = async (req, res) => {
+  try {
+    const days = Number(req.query.days) === 30 ? 30 : 7;
+
+    const [ordersRes, revenueRes, customersRes, productsRes, dailyRes] = await Promise.all([
+      pool.query(`SELECT COUNT(*)::int AS total_orders FROM orders`),
+      pool.query(
+        `SELECT COALESCE(SUM(total_amount), 0)::numeric AS total_revenue
+         FROM orders
+         WHERE status <> 'cancelled'`
+      ),
+      pool.query(`SELECT COUNT(*)::int AS total_customers FROM users WHERE role = 'customer'`),
+      pool.query(`SELECT COUNT(*)::int AS total_products FROM products`),
+      pool.query(
+        `SELECT TO_CHAR(DATE(created_at), 'YYYY-MM-DD') AS date,
+                COUNT(*)::int AS order_count,
+                COALESCE(SUM(total_amount), 0)::numeric AS revenue
+         FROM orders
+         WHERE status <> 'cancelled'
+           AND created_at >= CURRENT_DATE - ($1::int - 1) * INTERVAL '1 day'
+         GROUP BY DATE(created_at)
+         ORDER BY DATE(created_at) ASC`,
+        [days]
+      ),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy dữ liệu dashboard thành công',
+      data: {
+        total_orders: ordersRes.rows[0].total_orders,
+        total_revenue: Number(revenueRes.rows[0].total_revenue),
+        total_customers: customersRes.rows[0].total_customers,
+        total_products: productsRes.rows[0].total_products,
+        days,
+        daily_revenue: dailyRes.rows.map((r) => ({
+          date: r.date,
+          order_count: r.order_count,
+          revenue: Number(r.revenue),
+        })),
+      },
+    });
+  } catch (err) {
+    console.error('getDashboard error:', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server', data: null });
+  }
+};
+
+// GET /api/admin/coupons
+exports.getCoupons = async (req, res) => {
+  try {
+    const result = await pool.query(`SELECT * FROM coupons ORDER BY id DESC`);
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy danh sách coupon thành công',
+      data: result.rows,
+    });
+  } catch (err) {
+    console.error('getCoupons error:', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server', data: null });
+  }
+};
+
+// POST /api/admin/coupons
+exports.createCoupon = async (req, res) => {
+  try {
+    const {
+      code,
+      discount_type,
+      discount_value,
+      min_order_value = 0,
+      max_uses = null,
+      starts_at = null,
+      expires_at = null,
+      is_active = true,
+    } = req.body;
+
+    if (!code || !['percent', 'fixed'].includes(discount_type) || Number(discount_value) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Dữ liệu coupon không hợp lệ (code, discount_type: percent|fixed, discount_value > 0)',
+        data: null,
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO coupons (code, discount_type, discount_value, min_order_value, max_uses, starts_at, expires_at, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [
+        code.trim().toUpperCase(),
+        discount_type,
+        discount_value,
+        min_order_value,
+        max_uses,
+        starts_at,
+        expires_at,
+        is_active,
+      ]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Tạo coupon thành công',
+      data: result.rows[0],
+    });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ success: false, message: 'Mã coupon đã tồn tại', data: null });
+    }
+    console.error('createCoupon error:', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server', data: null });
+  }
+};
+
+// PUT /api/admin/coupons/:id
+exports.updateCoupon = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const {
+      code,
+      discount_type,
+      discount_value,
+      min_order_value,
+      max_uses,
+      starts_at,
+      expires_at,
+      is_active,
+    } = req.body;
+
+    if (discount_type && !['percent', 'fixed'].includes(discount_type)) {
+      return res.status(400).json({
+        success: false,
+        message: 'discount_type phải là percent hoặc fixed',
+        data: null,
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE coupons
+       SET code = COALESCE($1, code),
+           discount_type = COALESCE($2, discount_type),
+           discount_value = COALESCE($3, discount_value),
+           min_order_value = COALESCE($4, min_order_value),
+           max_uses = COALESCE($5, max_uses),
+           starts_at = COALESCE($6, starts_at),
+           expires_at = COALESCE($7, expires_at),
+           is_active = COALESCE($8, is_active)
+       WHERE id = $9
+       RETURNING *`,
+      [
+        code ? code.trim().toUpperCase() : null,
+        discount_type ?? null,
+        discount_value ?? null,
+        min_order_value ?? null,
+        max_uses ?? null,
+        starts_at ?? null,
+        expires_at ?? null,
+        typeof is_active === 'boolean' ? is_active : null,
+        id,
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy coupon', data: null });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Cập nhật coupon thành công',
+      data: result.rows[0],
+    });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ success: false, message: 'Mã coupon đã tồn tại', data: null });
+    }
+    console.error('updateCoupon error:', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server', data: null });
+  }
+};
+
+// PATCH /api/admin/coupons/:id/toggle
+exports.toggleCoupon = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query(
+      `UPDATE coupons
+       SET is_active = NOT is_active
+       WHERE id = $1
+       RETURNING *`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy coupon', data: null });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Cập nhật trạng thái coupon thành công',
+      data: result.rows[0],
+    });
+  } catch (err) {
+    console.error('toggleCoupon error:', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server', data: null });
+  }
+};
+
+// GET /api/admin/reports/sales?from=YYYY-MM-DD&to=YYYY-MM-DD
+exports.getSalesReport = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (!dateRegex.test(from || '') || !dateRegex.test(to || '')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng truyền from và to theo định dạng YYYY-MM-DD',
+        data: null,
+      });
+    }
+
+    const [dailyRes, statusRes] = await Promise.all([
+      pool.query(
+        `SELECT TO_CHAR(DATE(created_at), 'YYYY-MM-DD') AS date,
+                COUNT(*)::int AS order_count,
+                COALESCE(SUM(total_amount), 0)::numeric AS revenue
+         FROM orders
+         WHERE status <> 'cancelled'
+           AND DATE(created_at) BETWEEN $1::date AND $2::date
+         GROUP BY DATE(created_at)
+         ORDER BY DATE(created_at) ASC`,
+        [from, to]
+      ),
+      pool.query(
+        `SELECT status, COUNT(*)::int AS count
+         FROM orders
+         WHERE DATE(created_at) BETWEEN $1::date AND $2::date
+         GROUP BY status`,
+        [from, to]
+      ),
+    ]);
+
+    const orders_by_status = {};
+    for (const row of statusRes.rows) {
+      orders_by_status[row.status] = row.count;
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Lấy báo cáo doanh thu thành công',
+      data: {
+        from,
+        to,
+        daily_sales: dailyRes.rows.map((r) => ({
+          date: r.date,
+          order_count: r.order_count,
+          revenue: Number(r.revenue),
+        })),
+        orders_by_status,
+      },
+    });
+  } catch (err) {
+    console.error('getSalesReport error:', err);
+    return res.status(500).json({ success: false, message: 'Lỗi server', data: null });
+  }
 };

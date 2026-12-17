@@ -45,7 +45,7 @@ h1{font-size:1.6rem;margin:0 0 16px;letter-spacing:-.4px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border:0}
-.row .thumb{width:64px;aspect-ratio:1;font-size:1.2rem;border-radius:8px;flex:none}
+.row .thumb{width:64px;aspect-ratio:1;font-size:1.2rem;border-radius:8px;flex:none;overflow:hidden}
 .row .info{flex:1;min-width:0}
 .qty{display:flex;align-items:center;gap:6px}
 .qty button{width:30px;height:30px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer}
@@ -133,7 +133,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} },
   del(k){ try{ localStorage.removeItem(k) }catch{} }
 };
-let cart = store.get('sf_cart', []);   // [{variantId, productId, name, size, color, price, qty, stock}]
+let cart = store.get('sf_cart', []);   // [{variantId, productId, name, size, color, price, qty, stock, image_url}]
 let token = store.get('sf_token', null);
 let user = store.get('sf_user', null);
 let couponCode = null;                 // coupon code accepted by /orders/quote
@@ -258,8 +258,8 @@ function addToCart(p, v, qty){
   const ex = cart.find(i => i.variantId === v.id);
   const next = (ex ? ex.qty : 0) + qty;
   if (next > v.stock) { toast(`Only ${v.stock} left in stock.`); return; }
-  if (ex) { ex.qty = next; ex.stock = v.stock; ex.price = +v.price; }
-  else cart.push({variantId:v.id, productId:p.id, name:p.name, size:v.size, color:v.color, price:+v.price, qty, stock:v.stock});
+  if (ex) { ex.qty = next; ex.stock = v.stock; ex.price = +v.price; ex.image_url = p.image_url || ex.image_url || ''; }
+  else cart.push({variantId:v.id, productId:p.id, name:p.name, size:v.size, color:v.color, price:+v.price, qty, stock:v.stock, image_url:p.image_url || ''});
   saveCart(); toast('Added to cart.');
 }
 // All amounts come from the backend (POST /orders/quote), so the UI never calculates prices itself
@@ -326,8 +326,6 @@ async function pageHome(){
   try {
     const [cats, prods] = await Promise.all([api('/categories'), api('/products')]);
     $('#demo').innerHTML = demoMode ? '<div class="msg warn">Cannot reach the backend. Showing sample data.</div>' : '';
-    // Featured never repeats sale/HOT products (those only appear in the Sale group).
-    // Uses is_featured from the API when present; otherwise shows the first 4 non-sale products
     const regular = prods.filter(p => !saleInfo(p).on);
     let feat = regular.filter(p => p.is_featured);
     const flagged = feat.length > 0;
@@ -367,7 +365,6 @@ async function pageProduct(id){
   app.innerHTML = '<div class="skel"></div>';
   try {
     const p = await api('/products/' + id);
-    // Backend returns stock_quantity; the UI uses v.stock internally (stock is accepted too, for the demo data)
     const vs = (p.variants || []).map(v => ({...v, stock: Number(v.stock_quantity ?? v.stock ?? 0)}));
     let size = null, color = null, qty = 1;
     const sizes = [...new Set(vs.map(v => v.size))], cols = [...new Set(vs.map(v => v.color))];
@@ -402,7 +399,7 @@ async function pageProduct(id){
 function pageCart(){
   if (!cart.length) { app.innerHTML = '<h1>Cart</h1><p class="mute">Your cart is empty.</p><a class="btn" href="#/products">Browse products</a>'; return; }
   app.innerHTML = `<h1>Cart</h1><div class="two"><div class="panel">${cart.map((i, k) => `
-    <div class="row"><div class="thumb" style="background:${colors[i.productId % colors.length]}">${esc(i.name[0])}</div>
+    <div class="row">${thumb({id:i.productId, name:i.name, image_url:i.image_url})}
     <div class="info"><b>${esc(i.name)}</b><div class="mute">${esc(i.size)} · ${esc(i.color)}</div><div>${money(i.price)}</div></div>
     <div class="qty"><button data-d="${k}" data-n="-1" aria-label="Decrease quantity">−</button><span>${i.qty}</span><button data-d="${k}" data-n="1" aria-label="Increase quantity">+</button></div>
     <button class="chip" data-rm="${k}" aria-label="Remove item">Remove</button></div>`).join('')}</div>
@@ -449,7 +446,6 @@ function pageCheckout(){
 
   const curPay = () => PAY.find(m => m.id === document.querySelector('input[name=pm]:checked').value);
   const draw = () => { const el = $('#sm'); if (el && q) el.innerHTML = summaryHTML(q, curPay().name); };
-  // Ask the backend for the totals; the Place order button stays disabled until a quote is available
   const load = async code => {
     $('#go').disabled = true;
     try { q = await getQuote(code); $('#go').disabled = false; }
@@ -488,7 +484,6 @@ function pageCheckout(){
     if (!/^(0|\+84)\d{9,10}$/.test(phone.replace(/\s/g, ''))) return $('#er').textContent = 'Enter a valid phone number (e.g. 0901234567).';
     $('#er').textContent = ''; $('#go').disabled = true; $('#go').textContent = 'Placing order...';
     try {
-      // The server re-checks variants, stock, coupon and totals; the client only sends ids, quantities and the coupon code
       const data = await api('/orders/checkout', {method:'POST', body:{
         customer_name:name, customer_phone:phone, shipping_address:address, payment_method:pm.id,
         items: cartItems(), coupon_code: couponCode || undefined }});
