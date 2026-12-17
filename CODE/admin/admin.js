@@ -4,6 +4,8 @@ const TOKEN_NAME = "token";
 let categories = [];
 let products = [];
 let orders = [];
+let coupons = [];
+let customers = [];
 
 const loginBox = document.getElementById("loginBox");
 const dashboard = document.getElementById("dashboard");
@@ -85,10 +87,18 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
     document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
     document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
-    document.getElementById(btn.dataset.tab).classList.add("active");
+    const tab = btn.dataset.tab;
+    document.getElementById(tab).classList.add("active");
+
+    if (tab === "overview") loadDashboard();
+    else if (tab === "products") loadProducts();
+    else if (tab === "categories") loadCategories();
+    else if (tab === "orders") loadOrders();
+    else if (tab === "customers") loadCustomers();
+    else if (tab === "coupons") loadCoupons();
+    else if (tab === "reports") loadSalesReport();
   });
 });
-
 // Login
 loginForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -149,13 +159,57 @@ async function checkAdmin() {
     loginBox.classList.add("hidden");
     dashboard.classList.remove("hidden");
 
-    await loadCategories();
-    await loadProducts();
-    await loadOrders();
+    initReportDates();
+    await Promise.all([
+      loadDashboard(),
+      loadCategories(),
+      loadProducts(),
+      loadOrders(),
+      loadCustomers(),
+      loadCoupons(),
+      loadSalesReport(),
+    ]);
   } catch (err) {
     // 401/403 already handled in callApi
   }
 }
+
+// --- DASHBOARD ---
+const dashboardDays = document.getElementById("dashboardDays");
+
+async function loadDashboard() {
+  try {
+    const days = dashboardDays.value || 7;
+    const res = await callApi(`/admin/dashboard?days=${days}`);
+    const d = res.data || {};
+    document.getElementById("kpiTotalOrders").textContent = d.total_orders ?? 0;
+    document.getElementById("kpiTotalRevenue").textContent = formatMoney(d.total_revenue ?? 0);
+    document.getElementById("kpiTotalCustomers").textContent = d.total_customers ?? 0;
+    document.getElementById("kpiTotalProducts").textContent = d.total_products ?? 0;
+
+    const tbody = document.getElementById("dashboardDailyList");
+    const rows = d.daily_revenue || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="3">No revenue data for this period</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows
+      .map(
+        (r) => `
+        <tr>
+          <td>${escapeText(r.date)}</td>
+          <td>${escapeText(r.order_count)}</td>
+          <td>${escapeText(formatMoney(r.revenue))}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+}
+
+dashboardDays.addEventListener("change", loadDashboard);
+document.getElementById("reloadDashboardBtn").addEventListener("click", loadDashboard);
 
 // --- CATEGORIES ---
 const categoryForm = document.getElementById("categoryForm");
@@ -290,13 +344,11 @@ function getCategoryName(product) {
   return found ? found.category_name || found.name : product.category_id || "";
 }
 
-// Giá nằm trong các biến thể (variants); hiển thị giá thấp nhất.
 function getProductPrice(p) {
   const prices = (p.variants || []).map((v) => Number(v.price)).filter((n) => !isNaN(n));
   return prices.length ? Math.min(...prices) : p.price;
 }
 
-// ---- Image preview + upload ----
 function updateImagePreview() {
   const url = productImageInput.value.trim();
   if (url) {
@@ -339,7 +391,6 @@ productImageFileInput.addEventListener("change", async () => {
   }
 });
 
-// ---- Variants (size / color / price / stock) ----
 function addVariantRow(v = {}) {
   const row = document.createElement("div");
   row.className = "variant-row";
@@ -366,7 +417,6 @@ async function removeVariantRow(row) {
   }
   const variantId = row.dataset.id;
   if (variantId) {
-    // Already saved in the database -> delete it there too
     const productId = productIdInput.value;
     if (!confirm("Delete this size / color from the product?")) return;
     try {
@@ -401,7 +451,7 @@ function readVariantRows() {
 }
 
 addVariantBtn.addEventListener("click", () => addVariantRow());
-resetVariantRows(); // start with one empty row
+resetVariantRows();
 
 function renderProducts() {
   const tbody = document.getElementById("productList");
@@ -476,6 +526,7 @@ window.deleteProduct = async function (id) {
     await callApi("/admin/products/" + id, "DELETE");
     showNotify("Product deleted");
     await loadProducts();
+    await loadDashboard();
   } catch (err) {
     showNotify(err.message, true);
   }
@@ -498,7 +549,7 @@ productForm.addEventListener("submit", async (e) => {
     category_id: Number(productCategoryInput.value),
     image_url: productImageInput.value.trim(),
     description: productDescInput.value.trim(),
-    variants, // rows with an "id" are updated, rows without are added
+    variants,
   };
 
   try {
@@ -511,6 +562,7 @@ productForm.addEventListener("submit", async (e) => {
     }
     resetProductForm();
     await loadProducts();
+    await loadDashboard();
   } catch (err) {
     showNotify(err.message, true);
   }
@@ -520,14 +572,22 @@ document.getElementById("reloadProductsBtn").addEventListener("click", loadProdu
 
 // --- ORDERS ---
 const statusFilter = document.getElementById("statusFilter");
+const orderSearch = document.getElementById("orderSearch");
 const statuses = ["pending", "confirmed", "shipping", "completed", "cancelled"];
 
 function renderOrders() {
   const tbody = document.getElementById("orderList");
   const filter = statusFilter.value;
-  const list = filter
-    ? orders.filter((o) => String(o.order_status || o.status || "") === filter)
-    : orders;
+  const q = (orderSearch?.value || "").trim().toLowerCase();
+
+  const list = orders.filter((o) => {
+    const matchStatus = !filter || String(o.order_status || o.status || "") === filter;
+    const id = String(pickId(o, ["order_id", "id"])).toLowerCase();
+    const name = String(o.customer_name || o.full_name || "").toLowerCase();
+    const email = String(o.user_email || o.email || "").toLowerCase();
+    const matchQuery = !q || id.includes(q) || name.includes(q) || email.includes(q);
+    return matchStatus && matchQuery;
+  });
 
   if (!list.length) {
     tbody.innerHTML = '<tr><td colspan="5">No orders found</td></tr>';
@@ -580,12 +640,248 @@ window.changeOrderStatus = async function (id) {
     });
     showNotify("Order #" + id + " status updated");
     await loadOrders();
+    await loadDashboard();
   } catch (err) {
     showNotify(err.message, true);
   }
 };
 
 statusFilter.addEventListener("change", renderOrders);
+if (orderSearch) orderSearch.addEventListener("input", renderOrders);
 document.getElementById("reloadOrdersBtn").addEventListener("click", loadOrders);
+
+// --- CUSTOMERS ---
+const customerSearch = document.getElementById("customerSearch");
+
+function renderCustomers() {
+  const tbody = document.getElementById("customerList");
+  if (!tbody) return;
+  const q = (customerSearch?.value || "").trim().toLowerCase();
+
+  const list = customers.filter((c) => {
+    const name = String(c.full_name || c.name || "").toLowerCase();
+    const email = String(c.email || "").toLowerCase();
+    const phone = String(c.phone || "").toLowerCase();
+    return !q || name.includes(q) || email.includes(q) || phone.includes(q);
+  });
+
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="6">No customers found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = list
+    .map((c) => {
+      const status = c.is_active === false ? "Inactive" : "Active";
+      return `
+        <tr>
+          <td>${escapeText(c.id)}</td>
+          <td>${escapeText(c.full_name || c.name || "—")}</td>
+          <td>${escapeText(c.email || "—")}</td>
+          <td>${escapeText(c.phone || "—")}</td>
+          <td>${escapeText(c.role || "customer")}</td>
+          <td>${escapeText(status)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+async function loadCustomers() {
+  try {
+    const res = await callApi("/admin/customers");
+    customers = Array.isArray(res.data) ? res.data : res.data?.customers || [];
+    renderCustomers();
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+}
+
+if (customerSearch) customerSearch.addEventListener("input", renderCustomers);
+const reloadCustomersBtn = document.getElementById("reloadCustomersBtn");
+if (reloadCustomersBtn) reloadCustomersBtn.addEventListener("click", loadCustomers);
+
+// --- COUPONS ---
+const couponForm = document.getElementById("couponForm");
+const couponIdInput = document.getElementById("couponId");
+const couponCodeInput = document.getElementById("couponCode");
+const couponTypeInput = document.getElementById("couponType");
+const couponValueInput = document.getElementById("couponValue");
+const couponMinOrderInput = document.getElementById("couponMinOrder");
+const couponMaxUsesInput = document.getElementById("couponMaxUses");
+const couponStartsAtInput = document.getElementById("couponStartsAt");
+const couponExpiresAtInput = document.getElementById("couponExpiresAt");
+const cancelCouponBtn = document.getElementById("cancelCouponBtn");
+
+function renderCoupons() {
+  const tbody = document.getElementById("couponList");
+  if (!coupons.length) {
+    tbody.innerHTML = '<tr><td colspan="8">No coupons found</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = coupons
+    .map((c) => {
+      const discountLabel =
+        c.discount_type === "percent"
+          ? `${c.discount_value}%`
+          : formatMoney(c.discount_value);
+      const expires = c.expires_at ? String(c.expires_at).slice(0, 10) : "—";
+      const statusLabel = c.is_active ? "Active" : "Inactive";
+      const toggleLabel = c.is_active ? "Disable" : "Enable";
+
+      return `
+        <tr>
+          <td>${escapeText(c.id)}</td>
+          <td><strong>${escapeText(c.code)}</strong></td>
+          <td>${escapeText(discountLabel)}</td>
+          <td>${escapeText(formatMoney(c.min_order_value || 0))}</td>
+          <td>${escapeText(c.max_uses ?? "∞")}</td>
+          <td>${escapeText(expires)}</td>
+          <td>${escapeText(statusLabel)}</td>
+          <td>
+            <button type="button" class="btn-light btn-sm" onclick="editCoupon('${escapeText(c.id)}')">Edit</button>
+            <button type="button" class="${c.is_active ? "btn-danger" : "btn-light"} btn-sm" onclick="toggleCoupon('${escapeText(c.id)}')">${toggleLabel}</button>
+          </td>
+        </tr>
+      `;
+    })
+    .join("");
+}
+
+async function loadCoupons() {
+  try {
+    const res = await callApi("/admin/coupons");
+    coupons = Array.isArray(res.data) ? res.data : [];
+    renderCoupons();
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+}
+
+function resetCouponForm() {
+  couponForm.reset();
+  couponIdInput.value = "";
+  couponMinOrderInput.value = "0";
+  document.getElementById("couponFormTitle").textContent = "Add Coupon";
+  cancelCouponBtn.classList.add("hidden");
+}
+
+cancelCouponBtn.addEventListener("click", resetCouponForm);
+
+window.editCoupon = function (id) {
+  const c = coupons.find((item) => String(item.id) === String(id));
+  if (!c) return;
+  couponIdInput.value = c.id;
+  couponCodeInput.value = c.code || "";
+  couponTypeInput.value = c.discount_type || "percent";
+  couponValueInput.value = c.discount_value ?? "";
+  couponMinOrderInput.value = c.min_order_value ?? 0;
+  couponMaxUsesInput.value = c.max_uses ?? "";
+  couponStartsAtInput.value = c.starts_at ? String(c.starts_at).slice(0, 10) : "";
+  couponExpiresAtInput.value = c.expires_at ? String(c.expires_at).slice(0, 10) : "";
+  document.getElementById("couponFormTitle").textContent = "Edit Coupon #" + c.id;
+  cancelCouponBtn.classList.remove("hidden");
+};
+
+window.toggleCoupon = async function (id) {
+  try {
+    await callApi("/admin/coupons/" + id + "/toggle", "PATCH");
+    showNotify("Coupon status updated");
+    await loadCoupons();
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+};
+
+couponForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = couponIdInput.value;
+  const payload = {
+    code: couponCodeInput.value.trim().toUpperCase(),
+    discount_type: couponTypeInput.value,
+    discount_value: Number(couponValueInput.value),
+    min_order_value: Number(couponMinOrderInput.value || 0),
+    max_uses: couponMaxUsesInput.value ? Number(couponMaxUsesInput.value) : null,
+    starts_at: couponStartsAtInput.value || null,
+    expires_at: couponExpiresAtInput.value || null,
+  };
+
+  try {
+    if (id) {
+      await callApi("/admin/coupons/" + id, "PUT", payload);
+      showNotify("Coupon updated");
+    } else {
+      await callApi("/admin/coupons", "POST", payload);
+      showNotify("Coupon created");
+    }
+    resetCouponForm();
+    await loadCoupons();
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+});
+
+document.getElementById("reloadCouponsBtn").addEventListener("click", loadCoupons);
+
+// --- REPORTS ---
+const reportFromInput = document.getElementById("reportFrom");
+const reportToInput = document.getElementById("reportTo");
+
+function initReportDates() {
+  const today = new Date();
+  const past = new Date();
+  past.setDate(today.getDate() - 30);
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  if (!reportFromInput.value) reportFromInput.value = fmt(past);
+  if (!reportToInput.value) reportToInput.value = fmt(today);
+}
+
+async function loadSalesReport() {
+  const from = reportFromInput.value;
+  const to = reportToInput.value;
+  if (!from || !to) {
+    showNotify("Please select both from and to dates", true);
+    return;
+  }
+
+  try {
+    const res = await callApi(`/admin/reports/sales?from=${from}&to=${to}`);
+    const d = res.data || {};
+    const statusMap = d.orders_by_status || {};
+
+    const statusContainer = document.getElementById("reportStatusSummary");
+    statusContainer.innerHTML = statuses
+      .map(
+        (s) => `
+        <div class="card">
+          <small>${escapeText(s)}</small>
+          <h3>${escapeText(statusMap[s] || 0)}</h3>
+        </div>`
+      )
+      .join("");
+
+    const tbody = document.getElementById("reportDailyList");
+    const rows = d.daily_sales || [];
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="3">No sales data in selected range</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows
+      .map(
+        (r) => `
+        <tr>
+          <td>${escapeText(r.date)}</td>
+          <td>${escapeText(r.order_count)}</td>
+          <td>${escapeText(formatMoney(r.revenue))}</td>
+        </tr>`
+      )
+      .join("");
+  } catch (err) {
+    showNotify(err.message, true);
+  }
+}
+
+document.getElementById("loadReportBtn").addEventListener("click", loadSalesReport);
 
 checkAdmin();

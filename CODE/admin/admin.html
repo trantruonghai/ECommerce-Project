@@ -33,15 +33,66 @@
     </header>
 
     <nav class="tabs">
-      <button type="button" class="tab-btn active" data-tab="products">Products</button>
+      <button type="button" class="tab-btn active" data-tab="overview">Dashboard</button>
+      <button type="button" class="tab-btn" data-tab="products">Products</button>
       <button type="button" class="tab-btn" data-tab="categories">Categories</button>
       <button type="button" class="tab-btn" data-tab="orders">Orders</button>
+      <button type="button" class="tab-btn" data-tab="customers">Customers</button>
+      <button type="button" class="tab-btn" data-tab="coupons">Coupons</button>
+      <button type="button" class="tab-btn" data-tab="reports">Reports</button>
     </nav>
 
     <p id="notify" class="notify hidden"></p>
 
+    <!-- Dashboard tab -->
+    <section id="overview" class="panel active">
+      <div class="card">
+        <div class="card-head">
+          <h3>Overview</h3>
+          <div class="row-actions">
+            <select id="dashboardDays">
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+            <button type="button" id="reloadDashboardBtn" class="btn-light btn-sm">Reload</button>
+          </div>
+        </div>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px;">
+          <div class="card">
+            <small>Total Orders</small>
+            <h2 id="kpiTotalOrders">0</h2>
+          </div>
+          <div class="card">
+            <small>Total Revenue</small>
+            <h2 id="kpiTotalRevenue">0 VND</h2>
+          </div>
+          <div class="card">
+            <small>Total Customers</small>
+            <h2 id="kpiTotalCustomers">0</h2>
+          </div>
+          <div class="card">
+            <small>Total Products</small>
+            <h2 id="kpiTotalProducts">0</h2>
+          </div>
+        </div>
+        <h4>Daily Revenue</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Orders</th>
+                <th>Revenue</th>
+              </tr>
+            </thead>
+            <tbody id="dashboardDailyList"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- Products tab -->
-    <section id="products" class="panel active">
+    <section id="products" class="panel">
       <div class="grid">
         <div class="card">
           <h3 id="productFormTitle">Add Product</h3>
@@ -160,6 +211,7 @@
         <div class="card-head">
           <h3>Order List</h3>
           <div class="row-actions">
+            <input type="text" id="orderSearch" placeholder="Search ID, name, email..." style="max-width: 220px;" />
             <select id="statusFilter">
               <option value="">All statuses</option>
               <option value="pending">pending</option>
@@ -183,6 +235,130 @@
               </tr>
             </thead>
             <tbody id="orderList"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Customers tab -->
+    <section id="customers" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h3>Customer List</h3>
+          <div class="row-actions">
+            <input type="text" id="customerSearch" placeholder="Search name, email, phone..." style="max-width: 220px;" />
+            <button type="button" id="reloadCustomersBtn" class="btn-light btn-sm">Reload</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Full Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Role</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="customerList"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Coupons tab -->
+    <section id="coupons" class="panel">
+      <div class="grid">
+        <div class="card">
+          <h3 id="couponFormTitle">Add Coupon</h3>
+          <form id="couponForm">
+            <input type="hidden" id="couponId" />
+
+            <label for="couponCode">Code</label>
+            <input type="text" id="couponCode" required placeholder="e.g. WELCOME10" />
+
+            <label for="couponType">Discount Type</label>
+            <select id="couponType" required>
+              <option value="percent">percent (%)</option>
+              <option value="fixed">fixed (VND)</option>
+            </select>
+
+            <label for="couponValue">Discount Value</label>
+            <input type="number" id="couponValue" min="1" step="any" required placeholder="10" />
+
+            <label for="couponMinOrder">Min Order Value (VND)</label>
+            <input type="number" id="couponMinOrder" min="0" value="0" />
+
+            <label for="couponMaxUses">Max Uses (optional)</label>
+            <input type="number" id="couponMaxUses" min="1" placeholder="Unlimited" />
+
+            <label for="couponStartsAt">Starts At (optional)</label>
+            <input type="date" id="couponStartsAt" />
+
+            <label for="couponExpiresAt">Expires At (optional)</label>
+            <input type="date" id="couponExpiresAt" />
+
+            <div class="row-actions">
+              <button type="submit">Save</button>
+              <button type="button" id="cancelCouponBtn" class="btn-light hidden">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Coupon List</h3>
+            <button type="button" id="reloadCouponsBtn" class="btn-light btn-sm">Reload</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Code</th>
+                  <th>Discount</th>
+                  <th>Min Order</th>
+                  <th>Max Uses</th>
+                  <th>Expires</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="couponList"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reports tab -->
+    <section id="reports" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <h3>Sales Report</h3>
+          <div class="row-actions">
+            <input type="date" id="reportFrom" />
+            <input type="date" id="reportTo" />
+            <button type="button" id="loadReportBtn" class="btn-sm">View Report</button>
+          </div>
+        </div>
+
+        <h4>Orders by Status</h4>
+        <div id="reportStatusSummary" class="grid" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px;"></div>
+
+        <h4>Daily Sales</h4>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Orders</th>
+                <th>Revenue</th>
+              </tr>
+            </thead>
+            <tbody id="reportDailyList"></tbody>
           </table>
         </div>
       </div>
