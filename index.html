@@ -66,13 +66,32 @@ h2{font-size:1.25rem;margin:32px 0 14px;letter-spacing:-.3px}
 .hero{background:var(--acc);color:#fff;border-radius:14px;padding:44px 28px;margin-bottom:8px}
 .hero h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.1;margin:0 0 10px;max-width:16ch}
 .hero p{margin:0 0 20px;max-width:46ch;opacity:.92}
+.hero.has-img{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center}
+.hero-art{width:100%;max-width:400px;justify-self:center}
+.hero-img{width:100%;height:auto;display:block;border-radius:12px;aspect-ratio:4/3;object-fit:cover}
 .hero .btn{background:#fff;color:var(--acc);margin:0 8px 8px 0}
+.hero-tools{margin-top:6px}
+.hero-tools button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.85rem;margin-right:6px}
+.hero-tools button:hover{background:rgba(255,255,255,.25)}
 .hero .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
 .cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
 .cat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 16px;font-weight:700;text-align:center}
 .cat:hover{border-color:var(--acc);color:var(--acc)}
 .tag{position:absolute;top:10px;left:10px;background:#fff;color:var(--acc);font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:99px}
-.card{position:relative}
+.tag.hot{left:auto;right:10px;background:#e5484d;color:#fff}
+.hotchip{display:inline-block;background:#e5484d;color:#fff;font-weight:700;font-size:.8rem;padding:2px 10px;border-radius:99px;margin:6px 0}
+.card s{margin-right:4px}
+h2.sale-h{color:#e5484d}
+.card{position:relative;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.card .thumb{overflow:hidden}
+.card .thumb img{transition:transform .3s ease}
+.card h3{transition:color .2s ease}
+@media (hover:hover){
+  .card:hover,.card:focus-visible{transform:translateY(-4px) scale(1.04);box-shadow:0 12px 28px rgba(27,31,42,.22);border-color:var(--acc);z-index:3}
+  .card:hover .thumb img{transform:scale(1.07)}
+  .card:hover h3,.card:focus-visible h3{color:var(--acc)}
+}
+.card:active{transform:scale(.99)}
 .pay{display:grid;gap:8px}
 .f label.po{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
 .f label.po:has(input:checked){border-color:var(--acc);background:var(--acc2)}
@@ -84,7 +103,7 @@ a.row{color:inherit}
 a.row:hover{background:var(--acc2)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
 .kv dt{color:var(--mute)}.kv dd{margin:0}
-@media(max-width:760px){.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
+@media(max-width:760px){.hero.has-img{grid-template-columns:1fr}.hero{padding:28px 20px}.hero-art{max-width:300px}.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -99,6 +118,8 @@ a.row:hover{background:var(--acc2)}
 <script>
 /* ===== Config ===== */
 const API = '/api';            // Base URL from the API convention
+const HERO_IMAGE = '';         // default banner image path (optional), e.g. 'images/hero.jpg'
+const CAN_EDIT_HERO = true;    // true = show the "Add banner image" button on the home banner (set false to hide it)
 const MEMBER_RATE = 0.05;      // 5% member discount (display only)
 const PROFILE_API = '/auth/me';         // PUT {full_name, phone, address} updates the profile (GET returns it)
 const $ = s => document.querySelector(s);
@@ -145,11 +166,11 @@ const mkVars = (base, id0) => ['S','M','L','XL'].flatMap((s,i) => ['Black','Whit
   ({id:id0 + i*3 + j, size:s, color:c, price:base, stock:(i+j)%4===3 ? 0 : 3 + i + j})));
 const MOCK_PRODUCTS = [
   {id:1,is_featured:true,name:'Basic Cotton T-shirt',category_id:1,category_name:'T-shirts',description:'100% cotton, regular fit, soft and breathable.',variants:mkVars(199000,100)},
-  {id:2,name:'Oversize Graphic T-shirt',category_id:1,category_name:'T-shirts',description:'Relaxed fit with a front graphic print.',variants:mkVars(259000,200)},
+  {id:2,name:'Oversize Graphic T-shirt',category_id:1,category_name:'T-shirts',description:'Relaxed fit with a front graphic print.',original_price:259000,sale_price:199000,variants:mkVars(199000,200)},
   {id:3,is_featured:true,name:'Classic Pique Polo',category_id:2,category_name:'Polo shirts',description:'Stretch pique fabric with a clean collar.',variants:mkVars(329000,300)},
-  {id:4,name:'Sport Dry Polo',category_id:2,category_name:'Polo shirts',description:'Quick-dry fabric for work and workouts.',variants:mkVars(359000,400)},
+  {id:4,name:'Sport Dry Polo',category_id:2,category_name:'Polo shirts',description:'Quick-dry fabric for work and workouts.',original_price:359000,sale_price:289000,variants:mkVars(289000,400)},
   {id:5,is_featured:true,name:'Fleece Hoodie',category_id:3,category_name:'Hoodies',description:'Thick fleece with a double-layer hood.',variants:mkVars(499000,500)},
-  {id:6,is_featured:true,name:'Essential Zip Hoodie',category_id:3,category_name:'Hoodies',description:'Full zip with a kangaroo pocket, warm and easy to layer.',variants:mkVars(549000,600)}
+  {id:6,is_featured:true,name:'Essential Zip Hoodie',category_id:3,category_name:'Hoodies',description:'Full zip with a kangaroo pocket, warm and easy to layer.',original_price:549000,sale_price:439000,variants:mkVars(439000,600)}
 ];
 function mockQuote(body){
   const find = id => { for (const p of MOCK_PRODUCTS) { const v = p.variants.find(x => x.id === id); if (v) return v; } return null; };
@@ -204,6 +225,16 @@ function thumb(p){
   return `<div class="thumb" style="background:${colors[p.id % colors.length]}">${img}</div>`;
 }
 const minPrice = p => p.variants?.length ? Math.min(...p.variants.map(v => +v.price)) : +(p.price ?? p.base_price ?? 0);
+// Sale / HOT detection - accepts any of: original_price + sale_price, discount_percent, or is_sale / is_on_sale / is_hot
+function saleInfo(p){
+  const orig = Number(p.original_price ?? p.compare_at_price ?? 0), sale = Number(p.sale_price ?? 0);
+  if (orig && sale && sale < orig) return {on:true, orig, price:sale, pct:Math.round((1 - sale / orig) * 100)};
+  const pct = Math.round(Number(p.discount_percent ?? 0));
+  if (pct > 0) return {on:true, orig:0, price:minPrice(p), pct};
+  if (p.is_sale || p.is_on_sale || p.is_hot) return {on:true, orig:0, price:minPrice(p), pct:0};
+  return {on:false};
+}
+const hotText = sl => 'HOT!' + (sl.pct ? ` −${sl.pct}%` : '');
 const strongPw = p => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
 const isMember = () => !!(token && user && user.role !== 'admin');
 
@@ -244,28 +275,68 @@ function summaryHTML(q, payName){
     <div class="sum t"><span>Total</span><span>${money(n('total_amount'))}</span></div>`;
 }
 
+/* ===== Hero banner image: insert from the banner button (saved in this browser) or set HERO_IMAGE ===== */
+const heroSrc = () => store.get('sf_hero', '') || HERO_IMAGE;
+const shrinkImage = (file, max) => new Promise((res, rej) => {
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .82));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+  img.src = url;
+});
+const heroArt = () => heroSrc() ? `<img class="hero-img" src="${esc(heroSrc())}" alt="StylishFashion collection" onerror="this.closest('.hero').classList.remove('has-img');this.parentNode.remove()">` : '';
+
 /* ===== Page: home (hero + featured + categories) ===== */
-const cardHTML = (p, tag) => `
-  <a class="card" href="#/product/${p.id}">${tag ? '<span class="tag">Featured</span>' : ''}${thumb(p)}
+const cardHTML = (p, featured) => { const sl = saleInfo(p); return `
+  <a class="card" href="#/product/${p.id}">${featured ? '<span class="tag">Featured</span>' : ''}${sl.on ? `<span class="tag hot">${hotText(sl)}</span>` : ''}${thumb(p)}
   <div class="in"><h3>${esc(p.name)}</h3><div class="mute">${esc(p.category_name || '')}</div>
-  <div class="price">${money(minPrice(p))}</div></div></a>`;
+  <div class="price">${sl.on && sl.orig ? `<s class="mute">${money(sl.orig)}</s>` : ''}${money(sl.on ? sl.price : minPrice(p))}</div></div></a>`; };
 
 async function pageHome(){
-  app.innerHTML = `<section class="hero"><h1>Everyday basics, made to last.</h1>
+  app.innerHTML = `<section class="hero${heroSrc() ? ' has-img' : ''}"><div class="hero-text"><h1>Everyday basics, made to last.</h1>
     <p>T-shirts, polos and hoodies in every size and color.${isMember() ? '' : ' Members get 5% off every order.'}</p>
     <a class="btn" href="#/products">Shop all products</a>
-    ${isMember() ? '' : '<a class="btn ghost" href="#/register">Join for 5% off</a>'}</section>
+    ${isMember() ? '' : '<a class="btn ghost" href="#/register">Join for 5% off</a>'}
+    ${CAN_EDIT_HERO ? `<div class="hero-tools"><input type="file" id="hf" accept="image/*" hidden>
+      <button type="button" id="hb">${heroSrc() ? 'Change banner image' : 'Add banner image'}</button>
+      ${store.get('sf_hero', '') ? '<button type="button" id="hr">Remove image</button>' : ''}</div>` : ''}</div>
+    ${heroSrc() ? `<div class="hero-art">${heroArt()}</div>` : ''}</section>
     <div id="demo"></div>
-    <h2>Featured</h2><div class="grid" id="feat">${'<div class="skel"></div>'.repeat(4)}</div>
+    <div id="sale"></div>
+    <h2 id="fh">Featured</h2><div class="grid" id="feat">${'<div class="skel"></div>'.repeat(4)}</div>
     <h2>Shop by category</h2><div class="cats" id="cats"></div>`;
+  if (CAN_EDIT_HERO) {
+    $('#hb').onclick = () => $('#hf').click();
+    $('#hf').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      if (!f.type.startsWith('image/')) return toast('Please choose an image file (JPG, PNG, WebP).');
+      try {
+        const url = await shrinkImage(f, 1200);
+        store.set('sf_hero', url);
+        if (store.get('sf_hero', '') !== url) return toast('This image is too large to save. Try a smaller one.');
+        pageHome(); toast('Banner image added.');
+      } catch { toast('Could not read that image.'); }
+    };
+    const rm = $('#hr'); if (rm) rm.onclick = () => { store.del('sf_hero'); pageHome(); toast('Banner image removed.'); };
+  }
   try {
     const [cats, prods] = await Promise.all([api('/categories'), api('/products')]);
     $('#demo').innerHTML = demoMode ? '<div class="msg warn">Cannot reach the backend. Showing sample data.</div>' : '';
-    // Uses is_featured from the API when present; otherwise shows the first 4 products
-    let feat = prods.filter(p => p.is_featured);
+    // Featured never repeats sale/HOT products (those only appear in the Sale group).
+    // Uses is_featured from the API when present; otherwise shows the first 4 non-sale products
+    const regular = prods.filter(p => !saleInfo(p).on);
+    let feat = regular.filter(p => p.is_featured);
     const flagged = feat.length > 0;
-    if (!flagged) feat = prods;
-    $('#feat').innerHTML = feat.slice(0, 4).map(p => cardHTML(p, flagged)).join('') || '<p class="mute">No products yet.</p>';
+    if (!flagged) feat = regular;
+    if (feat.length) $('#feat').innerHTML = feat.slice(0, 4).map(p => cardHTML(p, flagged)).join('');
+    else { $('#feat').remove(); $('#fh').remove(); }
+    const onSale = prods.filter(x => saleInfo(x).on);
+    $('#sale').innerHTML = onSale.length ? `<h2 class="sale-h">Sale</h2><div class="grid">${onSale.slice(0, 4).map(x => cardHTML(x)).join('')}</div>
+      ${onSale.length > 4 ? '<p><a class="btn ghost" href="#/products/sale">View all sale items</a></p>' : ''}` : '';
     $('#cats').innerHTML = cats.map(c => `<a class="cat" href="#/products/${c.id}">${esc(c.name)}</a>`).join('');
   } catch (e) { $('#feat').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -279,10 +350,10 @@ async function pageProducts(preCat){
   try {
     const [cats, prods] = await Promise.all([api('/categories'), api('/products')]);
     $('#demo').innerHTML = demoMode ? '<div class="msg warn">Cannot reach the backend. Showing sample data.</div>' : '';
-    $('#cat').insertAdjacentHTML('beforeend', cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(''));
+    $('#cat').insertAdjacentHTML('beforeend', '<option value="sale">Sale &amp; HOT</option>' + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join(''));
     const draw = () => {
       const q = $('#q').value.trim().toLowerCase(), c = $('#cat').value;
-      const rows = prods.filter(p => (!c || p.category_id == c) && p.name.toLowerCase().includes(q));
+      const rows = prods.filter(p => (!c || (c === 'sale' ? saleInfo(p).on : p.category_id == c)) && p.name.toLowerCase().includes(q));
       $('#list').innerHTML = rows.length ? rows.map(p => cardHTML(p)).join('')
         : '<p class="mute">No products found. Try a different keyword or category.</p>';
     };
@@ -307,6 +378,7 @@ async function pageProduct(id){
       app.innerHTML = `<p><a href="#/products" class="mute">← All products</a></p>
       <div class="detail">${thumb(p)}<div>
         <h1>${esc(p.name)}</h1><div class="mute">${esc(p.category_name || '')}</div>
+        ${saleInfo(p).on ? `<span class="hotchip">${hotText(saleInfo(p))}</span>` : ''}
         <p>${esc(p.description || '')}</p>
         <div class="price" style="font-size:1.4rem">${money(v ? v.price : minPrice(p))}</div>
         ${isMember() ? '' : `<div class="mute">Members get ${MEMBER_RATE*100}% off at checkout.</div>`}
