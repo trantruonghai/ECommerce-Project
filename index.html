@@ -63,12 +63,15 @@ h1{font-size:1.6rem;margin:0 0 16px;letter-spacing:-.4px}
 #toast.on{opacity:1}
 .skel{height:300px;border-radius:var(--r);background:#e7e9ee}
 h2{font-size:1.25rem;margin:32px 0 14px;letter-spacing:-.3px}
-.hero{background:var(--acc);color:#fff;border-radius:14px;padding:44px 28px;margin-bottom:8px}
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;min-height:360px;background:var(--acc) center/cover no-repeat;color:#fff;border-radius:14px;padding:48px 36px;margin-bottom:8px}
+.hero.has-img::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,16,40,.8) 0%,rgba(12,16,40,.5) 32%,rgba(12,16,40,0) 58%)}
+.hero-text{position:relative;z-index:1;max-width:520px;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.hero-edit label{display:block;margin:8px 0 4px;font-weight:600}
+.hero-edit input,.hero-edit textarea{width:100%;padding:10px 12px;border:0;border-radius:8px;font:inherit;color:var(--ink);background:#fff;text-shadow:none}
+.hero-edit{margin-bottom:10px}
 .hero h1{font-size:clamp(1.8rem,5vw,2.8rem);line-height:1.1;margin:0 0 10px;max-width:16ch}
 .hero p{margin:0 0 20px;max-width:46ch;opacity:.92}
-.hero.has-img{display:grid;grid-template-columns:1.1fr .9fr;gap:24px;align-items:center}
-.hero-art{width:100%;max-width:400px;justify-self:center}
-.hero-img{width:100%;height:auto;display:block;border-radius:12px;aspect-ratio:4/3;object-fit:cover}
+.hero .btn,.hero-tools button{text-shadow:none}
 .hero .btn{background:#fff;color:var(--acc);margin:0 8px 8px 0}
 .hero-tools{margin-top:6px}
 .hero-tools button{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.85rem;margin-right:6px}
@@ -103,8 +106,64 @@ a.row{color:inherit}
 a.row:hover{background:var(--acc2)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
 .kv dt{color:var(--mute)}.kv dd{margin:0}
-@media(max-width:760px){.hero.has-img{grid-template-columns:1fr}.hero{padding:28px 20px}.hero-art{max-width:300px}.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
+@media(max-width:760px){.detail,.two{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ===== Size guide ===== */
+.lnk{font-weight:400;color:var(--acc);text-decoration:underline;margin-left:8px;font-size:.9rem}
+.tabs{display:flex;gap:8px;margin:0 0 14px}
+.tabs button{flex:1;padding:10px 14px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.tbl{overflow-x:auto}
+.tbl table{width:100%;border-collapse:collapse;min-width:420px}
+.tbl th,.tbl td{padding:10px 12px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl th{background:var(--acc2);color:var(--acc);font-size:.9rem}
+.tbl td:first-child{font-weight:800}
+.guide{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.guide ul{margin:8px 0 0;padding-left:18px}.guide li{margin:4px 0}
+@media(max-width:760px){.guide{grid-template-columns:1fr}}
+/* ===== Mobile ===== */
+.price{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+.price,.price s{white-space:nowrap}
+img{max-width:100%}
+@media(max-width:760px){
+  header{position:static}
+  .bar{padding:10px 12px;gap:6px}
+  .logo{font-size:1.2rem;flex:1 0 100%}
+  nav{width:100%;gap:4px}
+  nav a,nav button{padding:9px 10px;font-size:.95rem;min-height:40px}
+  main{padding:14px 12px 48px}
+  h1{font-size:1.35rem;margin-bottom:12px}
+  h2{margin:24px 0 10px}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .two>*,.detail>*{min-width:0}
+  .hero{padding:28px 18px;border-radius:12px;min-height:320px;background-position:72% center}
+  .hero.has-img::before{background:linear-gradient(180deg,rgba(12,16,40,.72),rgba(12,16,40,.38))}
+  .hero .btn{display:block;width:100%;text-align:center;margin:0 0 8px}
+  .hero-tools button{margin-bottom:6px}
+  .tbl table{min-width:0}
+  .tbl th,.tbl td{padding:9px 3px;font-size:.8rem}
+  .tbl th{white-space:normal}
+  .thumb{aspect-ratio:1}
+  .detail .thumb{max-height:320px}
+  .card .in{padding:10px 10px 12px}
+  .card h3{font-size:.95rem;line-height:1.3}
+  .tag{font-size:.7rem;padding:2px 7px;top:8px}
+  .tag.hot{right:8px}.tag{left:8px}
+  .price{font-size:.95rem}
+  .row{flex-wrap:wrap}
+  .row .info{flex:1 1 55%}
+  .qty button{width:40px;height:40px}
+  .chip{min-height:40px}
+  .sum{gap:12px}
+  .sum span:first-child{min-width:0;overflow-wrap:anywhere}
+  .cp input,.cp button{min-height:44px}
+  .btn{min-height:44px}
+  #toast{max-width:90vw;text-align:center}
+}
+@media(max-width:380px){
+  .grid{grid-template-columns:1fr 1fr;gap:8px}
+  nav a,nav button{padding:9px 8px;font-size:.9rem}
+}
 </style>
 </head>
 <body>
@@ -118,8 +177,17 @@ a.row:hover{background:var(--acc2)}
 <script>
 /* ===== Config ===== */
 const API = '/api';            // Base URL from the API convention
+// Sample banner (inline SVG) used until an admin adds a photo or HERO_IMAGE is set
+const HERO_SAMPLE = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f3fd0"/><stop offset="1" stop-color="#151c7a"/></linearGradient></defs>
+<rect width="1600" height="640" fill="url(#g)"/>
+<circle cx="1180" cy="330" r="330" fill="#fff" opacity=".08"/><circle cx="1180" cy="330" r="220" fill="#fff" opacity=".08"/>
+<g transform="translate(840 250) scale(2.3)"><path d="M30 10 L10 25 L0 55 L18 62 L24 50 L24 120 L96 120 L96 50 L102 62 L120 55 L110 25 L90 10 Q60 30 30 10Z" fill="#fff"/><path d="M30 10 Q60 30 90 10" fill="none" stroke="#c9d0ff" stroke-width="3"/></g>
+<g transform="translate(1250 250) scale(2.3)"><path d="M30 10 L10 25 L0 55 L18 62 L24 50 L24 120 L96 120 L96 50 L102 62 L120 55 L110 25 L90 10 Q60 30 30 10Z" fill="#dfe3ff"/><path d="M30 10 L50 34 L60 20 L70 34 L90 10 L78 5 L60 18 L42 5Z" fill="#fff" stroke="#aab3ff" stroke-width="1.5"/><path d="M60 20 L60 62" stroke="#aab3ff" stroke-width="2"/><circle cx="60" cy="36" r="2.5" fill="#aab3ff"/><circle cx="60" cy="48" r="2.5" fill="#aab3ff"/></g>
+<g transform="translate(1000 110) scale(3.2)"><path d="M26 24 L6 40 L-4 108 L16 112 L24 72 L24 128 L96 128 L96 72 L104 112 L124 108 L114 40 L94 24 Q60 40 26 24Z" fill="#1b1f2a"/><path d="M30 26 Q60 -12 90 26 Q60 46 30 26Z" fill="#2a3144"/><path d="M42 26 Q60 4 78 26 Q60 38 42 26Z" fill="#0f1320"/><path d="M54 40 L54 62 M66 40 L66 62" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M38 96 L82 96 L90 118 L30 118Z" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1.5"/></g>
+<g transform="translate(1440 190)"><circle r="62" fill="#ffd166"/><text y="4" text-anchor="middle" font-family="Segoe UI,Roboto,Arial,sans-serif" font-size="32" font-weight="800" fill="#1b1f2a">5% OFF</text><text y="34" text-anchor="middle" font-family="Segoe UI,Roboto,Arial,sans-serif" font-size="15" font-weight="700" fill="#1b1f2a">FOR MEMBERS</text></g>
+</svg>`);
 const HERO_IMAGE = '';         // default banner image path (optional), e.g. 'images/hero.jpg'
-const CAN_EDIT_HERO = true;    // true = show the "Add banner image" button on the home banner (set false to hide it)
 const MEMBER_RATE = 0.05;      // 5% member discount (display only)
 const PROFILE_API = '/auth/me';         // PUT {full_name, phone, address} updates the profile (GET returns it)
 const $ = s => document.querySelector(s);
@@ -194,7 +262,7 @@ function mockApi(path, opts){
   if (path === '/categories') return MOCK_CATS;
   if (path.startsWith('/products/')) { const p = MOCK_PRODUCTS.find(x => x.id == path.split('/')[2]); if(!p) throw new Error('Product not found'); return p; }
   if (path.startsWith('/products')) return MOCK_PRODUCTS;
-  if (path === '/auth/login') { token = 'demo'; return {token:'demo', user:{id:1,full_name:'Demo User',email:opts.body.email,role:'customer'}}; }
+  if (path === '/auth/login') { token = 'demo'; return {token:'demo', user:{id:1,full_name:'Demo User',email:opts.body.email,role:/admin/i.test(opts.body.email) ? 'admin' : 'customer'}}; }
   if (path === '/auth/register') return {token:'demo', user:{id:1,full_name:opts.body.full_name,email:opts.body.email,role:'customer'}};
   if (path === PROFILE_API && opts.method === 'PUT') return {user:{...user, ...opts.body}};
   if (path === '/auth/me') return {user};
@@ -243,6 +311,7 @@ function renderNav(){
   $('#nav').innerHTML = `
     <a href="#/">Home</a>
     <a href="#/products">Products</a>
+    <a href="#/size-guide">Size guide</a>
     <a href="#/cart">Cart${n ? `<span class="badge">${n}</span>` : ''}</a>
     ${user ? `<a href="#/orders">My orders</a><a href="#/profile">Profile</a><button id="lo">Log out</button>`
            : `<a href="#/login">Log in</a><a href="#/register">Sign up</a>`}`;
@@ -275,20 +344,23 @@ function summaryHTML(q, payName){
     <div class="sum t"><span>Total</span><span>${money(n('total_amount'))}</span></div>`;
 }
 
-/* ===== Hero banner image: insert from the banner button (saved in this browser) or set HERO_IMAGE ===== */
-const heroSrc = () => store.get('sf_hero', '') || HERO_IMAGE;
+/* ===== Hero banner image: administrators insert it from the banner button (saved in this browser), or set HERO_IMAGE ===== */
+const canEditHero = () => !!(token && user && user.role === 'admin');   // only administrators can change the banner
+const HERO_TEXT_DEFAULT = {title:'Everyday basics, made to last.', sub:'T-shirts, polos and hoodies in every size and color.'};
+const heroText = () => ({...HERO_TEXT_DEFAULT, ...store.get('sf_hero_text', {})});
+let heroEditing = false;
+const heroSrc = () => store.get('sf_hero', '') || HERO_IMAGE || HERO_SAMPLE;
 const shrinkImage = (file, max) => new Promise((res, rej) => {
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
     const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
-    URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .82));
+    URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', .85));
   };
   img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
   img.src = url;
 });
-const heroArt = () => heroSrc() ? `<img class="hero-img" src="${esc(heroSrc())}" alt="StylishFashion collection" onerror="this.closest('.hero').classList.remove('has-img');this.parentNode.remove()">` : '';
 
 /* ===== Page: home (hero + featured + categories) ===== */
 const cardHTML = (p, featured) => { const sl = saleInfo(p); return `
@@ -297,30 +369,46 @@ const cardHTML = (p, featured) => { const sl = saleInfo(p); return `
   <div class="price">${sl.on && sl.orig ? `<s class="mute">${money(sl.orig)}</s>` : ''}${money(sl.on ? sl.price : minPrice(p))}</div></div></a>`; };
 
 async function pageHome(){
-  app.innerHTML = `<section class="hero${heroSrc() ? ' has-img' : ''}"><div class="hero-text"><h1>Everyday basics, made to last.</h1>
-    <p>T-shirts, polos and hoodies in every size and color.${isMember() ? '' : ' Members get 5% off every order.'}</p>
+  const ht = heroText(), editing = heroEditing && canEditHero();
+  app.innerHTML = `<section class="hero has-img" style="background-image:url('${esc(heroSrc())}')"><div class="hero-text">${editing ? `<div class="hero-edit"><label for="ht">Title</label><input id="ht" maxlength="80" value="${esc(ht.title)}">
+      <label for="hs">Description</label><textarea id="hs" rows="3" maxlength="200">${esc(ht.sub)}</textarea>
+      <div class="hero-tools"><button type="button" id="hsv">Save text</button><button type="button" id="hc">Cancel</button><button type="button" id="hrs">Reset text</button></div></div>`
+      : `<h1>${esc(ht.title)}</h1><p>${esc(ht.sub)}${isMember() ? '' : ' Members get 5% off every order.'}</p>`}
     <a class="btn" href="#/products">Shop all products</a>
     ${isMember() ? '' : '<a class="btn ghost" href="#/register">Join for 5% off</a>'}
-    ${CAN_EDIT_HERO ? `<div class="hero-tools"><input type="file" id="hf" accept="image/*" hidden>
-      <button type="button" id="hb">${heroSrc() ? 'Change banner image' : 'Add banner image'}</button>
-      ${store.get('sf_hero', '') ? '<button type="button" id="hr">Remove image</button>' : ''}</div>` : ''}</div>
-    ${heroSrc() ? `<div class="hero-art">${heroArt()}</div>` : ''}</section>
+    ${canEditHero() ? `<div class="hero-tools"><input type="file" id="hf" accept="image/*" hidden>
+      <button type="button" id="hb">${store.get('sf_hero', '') ? 'Change banner image' : 'Add banner image'}</button>
+      ${store.get('sf_hero', '') ? '<button type="button" id="hr">Remove image</button>' : ''}
+      ${editing ? '' : '<button type="button" id="he">Edit text</button>'}</div>` : ''}</div></section>
     <div id="demo"></div>
     <div id="sale"></div>
     <h2 id="fh">Featured</h2><div class="grid" id="feat">${'<div class="skel"></div>'.repeat(4)}</div>
     <h2>Shop by category</h2><div class="cats" id="cats"></div>`;
-  if (CAN_EDIT_HERO) {
+  const probe = new Image();
+  probe.onerror = () => { const h = document.querySelector('.hero'); if (h) h.style.backgroundImage = `url('${HERO_SAMPLE}')`; };
+  probe.src = heroSrc();
+  if (canEditHero()) {
     $('#hb').onclick = () => $('#hf').click();
     $('#hf').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
       if (!f.type.startsWith('image/')) return toast('Please choose an image file (JPG, PNG, WebP).');
       try {
-        const url = await shrinkImage(f, 1200);
+        const url = await shrinkImage(f, 1600);
         store.set('sf_hero', url);
         if (store.get('sf_hero', '') !== url) return toast('This image is too large to save. Try a smaller one.');
         pageHome(); toast('Banner image added.');
       } catch { toast('Could not read that image.'); }
     };
+    const he = $('#he'); if (he) he.onclick = () => { heroEditing = true; pageHome(); };
+    if (editing) {
+      $('#hsv').onclick = () => {
+        const title = $('#ht').value.trim(), sub = $('#hs').value.trim();
+        if (!title) return toast('The title cannot be empty.');
+        store.set('sf_hero_text', {title, sub}); heroEditing = false; pageHome(); toast('Banner text saved.');
+      };
+      $('#hc').onclick = () => { heroEditing = false; pageHome(); };
+      $('#hrs').onclick = () => { store.del('sf_hero_text'); heroEditing = false; pageHome(); toast('Banner text reset.'); };
+    }
     const rm = $('#hr'); if (rm) rm.onclick = () => { store.del('sf_hero'); pageHome(); toast('Banner image removed.'); };
   }
   try {
@@ -382,7 +470,7 @@ async function pageProduct(id){
         <p>${esc(p.description || '')}</p>
         <div class="price" style="font-size:1.4rem">${money(v ? v.price : minPrice(p))}</div>
         ${isMember() ? '' : `<div class="mute">Members get ${MEMBER_RATE*100}% off at checkout.</div>`}
-        <div class="f"><label>Size</label><div class="chips">${sizes.map(s => `<button class="chip" data-s="${esc(s)}" aria-pressed="${s===size}" ${avail(s,color)?'':'disabled'}>${esc(s)}</button>`).join('')}</div>
+        <div class="f"><label>Size<a class="lnk" href="#/size-guide">Size guide</a></label><div class="chips">${sizes.map(s => `<button class="chip" data-s="${esc(s)}" aria-pressed="${s===size}" ${avail(s,color)?'':'disabled'}>${esc(s)}</button>`).join('')}</div>
         <label>Color</label><div class="chips">${cols.map(c => `<button class="chip" data-c="${esc(c)}" aria-pressed="${c===color}" ${avail(size,c)?'':'disabled'}>${esc(c)}</button>`).join('')}</div></div>
         <div class="mute" id="stk">${v ? (v.stock > 0 ? `${v.stock} in stock` : 'Out of stock') : 'Select a size and color'}</div>
         <div class="qty" style="margin:12px 0"><button id="mi" aria-label="Decrease quantity">−</button><b>${qty}</b><button id="pl" aria-label="Increase quantity">+</button></div>
@@ -539,6 +627,44 @@ async function pageOrders(){
   } catch (e) { app.innerHTML = `<h1>My orders</h1><p class="err">${esc(e.message)}</p>`; }
 }
 
+/* ===== Page: size guide (men / women) ===== */
+const SIZE_CHART = {
+  men:{cols:['Size','Height (cm)','Weight (kg)','Chest (cm)','Waist (cm)'], rows:[
+    ['S','160–167','52–60','86–91','72–77'],['M','166–172','59–67','91–96','77–82'],
+    ['L','171–177','66–74','96–101','82–87'],['XL','176–182','73–83','101–107','87–93']]},
+  women:{cols:['Size','Height (cm)','Weight (kg)','Bust (cm)','Waist (cm)','Hip (cm)'], rows:[
+    ['S','150–157','42–48','80–84','62–66','88–92'],['M','156–161','47–53','84–88','66–70','92–96'],
+    ['L','160–165','52–58','88–92','70–74','96–100'],['XL','164–169','57–64','92–97','74–79','100–105']]}
+};
+function pageSizeGuide(){
+  let tab = 'men';
+  const draw = () => {
+    const c = SIZE_CHART[tab];
+    app.innerHTML = `<h1>Size guide</h1>
+      <p class="mute">Find your size for T-shirts, polos and hoodies. All measurements are body measurements in centimeters.</p>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tm" aria-selected="${tab === 'men'}">Men</button>
+        <button role="tab" id="tw" aria-selected="${tab === 'women'}">Women</button></div>
+      <div class="panel tbl"><table><thead><tr>${c.cols.map(x => `<th>${x}</th>`).join('')}</tr></thead>
+        <tbody>${c.rows.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="guide">
+        <div class="panel"><b>How to measure</b><ul>
+          <li><b>${tab === 'men' ? 'Chest' : 'Bust'}:</b> around the fullest part, with the tape level under your arms.</li>
+          <li><b>Waist:</b> around the narrowest part of your torso, usually just above the belly button.</li>
+          ${tab === 'women' ? '<li><b>Hip:</b> around the fullest part of your hips.</li>' : ''}
+          <li><b>Height and weight:</b> use them as a quick guide when the measurements point to two sizes.</li></ul></div>
+        <div class="panel"><b>Fit tips</b><ul>
+          <li>Between two sizes? Choose the larger one for a relaxed fit, or for hoodies.</li>
+          <li>Oversize styles run bigger: go one size down if you prefer a regular fit.</li>
+          <li>Cotton can shrink slightly after the first wash.</li>
+          <li>Sizes are a reference and may differ by 1–2 cm between products.</li></ul></div></div>
+      <p><a class="btn" href="#/products">Shop now</a></p>`;
+    $('#tm').onclick = () => { tab = 'men'; draw(); };
+    $('#tw').onclick = () => { tab = 'women'; draw(); };
+  };
+  draw();
+}
+
 /* ===== Page: profile (view/edit info, change password) ===== */
 async function pageProfile(){
   if (!token) { location.hash = '#/login'; return; }
@@ -609,6 +735,7 @@ async function pageOrder(id){
 
 /* ===== Router (hash) ===== */
 function route(){
+  heroEditing = false;
   const [, page, arg] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (page === 'product') pageProduct(arg);
@@ -619,6 +746,7 @@ function route(){
   else if (page === 'orders') pageOrders();
   else if (page === 'order') pageOrder(arg);
   else if (page === 'profile') pageProfile();
+  else if (page === 'size-guide') pageSizeGuide();
   else if (page === 'products') pageProducts(arg);
   else pageHome();
 }
